@@ -235,16 +235,22 @@ internal fun Board(
     }
 
     val density = LocalDensity.current
+    val geometry = remember { FloatArray(3) }
     BoxWithConstraints(modifier.fillMaxSize()) {
         val maxCell = with(density) { 96.dp.toPx() }
         val wPx = with(density) { maxWidth.toPx() }
         val hPx = with(density) { maxHeight.toPx() }
         val cell = minOf(wPx / level.width, hPx / level.height, maxCell)
         val origin = Offset((wPx - cell * level.width) / 2f, (hPx - cell * level.height) / 2f)
+        // The gesture reads the latest geometry, so a layout change mid-drag doesn't restart it.
+        geometry[0] = cell
+        geometry[1] = origin.x
+        geometry[2] = origin.y
 
         fun cellOf(o: Offset, strict: Boolean): Int? {
-            val fx = (o.x - origin.x) / cell
-            val fy = (o.y - origin.y) / cell
+            val cell = geometry[0]
+            val fx = (o.x - geometry[1]) / cell
+            val fy = (o.y - geometry[2]) / cell
             val x = floor(fx).toInt()
             val y = floor(fy).toInt()
             if (strict && hypot(fx - x - 0.5f, fy - y - 0.5f) > 0.42f) return null
@@ -258,7 +264,7 @@ internal fun Board(
                     contentDescription = a11yLabel
                     customActions = a11yActions.map { (label, act) -> CustomAccessibilityAction(label) { act(); true } }
                 }
-                .pointerInput(level, cell, origin) {
+                .pointerInput(level) {
                     awaitEachGesture {
                         val down = awaitFirstDown()
                         val start = down.position
@@ -275,7 +281,7 @@ internal fun Board(
                             if (!dragging && (pos - start).getDistance() > slop) dragging = true
                             if (dragging) {
                                 // walk along the segment so fast drags don't skip plates
-                                val steps = ((pos - last).getDistance() / (cell * 0.2f)).toInt().coerceAtLeast(1)
+                                val steps = ((pos - last).getDistance() / (geometry[0] * 0.2f)).toInt().coerceAtLeast(1)
                                 for (k in 1..steps) {
                                     val q = last + (pos - last) * (k.toFloat() / steps)
                                     val c = cellOf(q, strict = true)
@@ -293,7 +299,7 @@ internal fun Board(
                             cellOf(start, strict = false)?.let { tap(it) }
                         } else if (!moved) {
                             val d = last - start
-                            if (maxOf(abs(d.x), abs(d.y)) > cell * 0.3f) {
+                            if (maxOf(abs(d.x), abs(d.y)) > geometry[0] * 0.3f) {
                                 swipe(if (abs(d.x) > abs(d.y)) (if (d.x > 0) Dir.Right else Dir.Left) else (if (d.y > 0) Dir.Down else Dir.Up))
                             }
                         }

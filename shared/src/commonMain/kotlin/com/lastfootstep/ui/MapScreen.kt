@@ -245,8 +245,7 @@ private fun LevelNode(index: Int, stars: Int, unlocked: Boolean, isCurrent: Bool
                     .size(NodeSize)
                     .scale(if (isCurrent) ring else 1f)
                     .clip(CircleShape)
-                    .background(if (isCurrent) Ink.coral.copy(alpha = 0.35f) else Ink.card.copy(alpha = 0f))
-                    .border(if (isCurrent) 3.dp else 0.dp, Ink.coral, CircleShape)
+                    .then(if (isCurrent) Modifier.background(Ink.coral.copy(alpha = 0.35f)).border(3.dp, Ink.coral, CircleShape) else Modifier)
                     .clickable(role = Role.Button, onClick = onClick)
                     .semantics {
                         contentDescription = "Level ${index + 1}, ${Levels.all[index].name}. " +

@@ -150,7 +150,6 @@ fun GameScreen(progress: Progress, levelIndex: Int?, daily: DailyDate?, onNext: 
         game = next
         hintTile = null
         note = null
-        showLesson = false
         if (isFirstLevel) progress.markSeen("drag")
         if (forward) {
             Sfx.chomp(next.path.size - 2)
@@ -380,7 +379,7 @@ fun GameScreen(progress: Progress, levelIndex: Int?, daily: DailyDate?, onNext: 
                     title, color = Ink.ink, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().padding(top = 2.dp).clickable { showLesson = !showLesson },
                 )
-                AnimatedVisibility(showLesson && game.path.size == 1) {
+                AnimatedVisibility(showLesson && result == null) {
                     SpeechBubble(level.lesson, Modifier.padding(top = 6.dp)) { showLesson = false }
                 }
             }
