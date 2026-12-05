@@ -1,0 +1,50 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  android:
+    name: Tests, Android APK, desktop
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Shared tests (levels are solvable, game rules)
+        run: ./gradlew :shared:desktopTest
+      - name: Android debug APK
+        run: ./gradlew :androidApp:assembleDebug
+      - name: Desktop app compiles
+        run: ./gradlew :desktopApp:compileKotlin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: last-footstep-debug-apk
+          path: androidApp/build/outputs/apk/debug/*.apk
+
+  ios:
+    name: iOS build (simulator)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Shared tests on iOS simulator
+        run: ./gradlew :shared:iosSimulatorArm64Test
+      - name: Generate Xcode project
+        run: brew install xcodegen && cd iosApp && xcodegen
+      - name: Build iOS app
+        run: |
+          cd iosApp
+          xcodebuild -project iosApp.xcodeproj -scheme iosApp -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build
