@@ -2,8 +2,7 @@ name: Android smoke test
 
 # Installs the release APK on an emulator, opens it, and fails on a crash.
 on:
-  push:
-    branches: [claude/project-thread-dkdr2v]
+  pull_request:
     paths-ignore: ["docs/**", "**/*.md"]
   workflow_dispatch:
 

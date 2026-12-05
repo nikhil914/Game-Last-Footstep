@@ -23,7 +23,8 @@ internal val FoodInk = Color(0xFF3A2A22)
 internal sealed interface Sh
 internal class C(val x: Float, val y: Float, val r: Float) : Sh
 internal class O(val x: Float, val y: Float, val w: Float, val h: Float) : Sh
-internal class R(val x: Float, val y: Float, val w: Float, val h: Float, val r: Float = 0.06f) : Sh
+// Not named R: Android strips classes called R from libraries as resource classes, which crashed v0.4.0.
+internal class RR(val x: Float, val y: Float, val w: Float, val h: Float, val r: Float = 0.06f) : Sh
 internal class P(vararg val xy: Float) : Sh
 
 /** Upper (or lower) half of an ellipse as a polygon. */
@@ -57,7 +58,7 @@ internal class Pen(private val ds: DrawScope, private val cx: Float, private val
         when (sh) {
             is C -> ds.drawCircle(color, sh.r * s, Offset(X(sh.x), Y(sh.y)), style = style)
             is O -> ds.drawOval(color, Offset(X(sh.x - sh.w / 2), Y(sh.y - sh.h / 2)), Size(sh.w * s, sh.h * s), style = style)
-            is R -> ds.drawRoundRect(
+            is RR -> ds.drawRoundRect(
                 color, Offset(X(sh.x - sh.w / 2), Y(sh.y - sh.h / 2)), Size(sh.w * s, sh.h * s),
                 CornerRadius(sh.r * s), style = style,
             )
@@ -211,7 +212,7 @@ private fun Pen.art(food: Food) {
             dots(WHITE, 0.022f, -0.26f, -0.14f, -0.06f, -0.2f, 0.12f, -0.22f, 0.28f, -0.1f, -0.18f, 0.26f, 0.2f, 0.24f)
         }
         Food.Bread -> {
-            part(food.crumb, R(0f, 0.1f, 0.82f, 0.44f, 0.1f), O(0f, -0.06f, 0.82f, 0.5f))
+            part(food.crumb, RR(0f, 0.1f, 0.82f, 0.44f, 0.1f), O(0f, -0.06f, 0.82f, 0.5f))
             line(c(0xFFF2C68A), 0.04f, -0.24f, -0.16f, -0.14f, 0.02f, outline = false)
             line(c(0xFFF2C68A), 0.04f, -0.02f, -0.18f, 0.08f, 0.0f, outline = false)
             line(c(0xFFF2C68A), 0.04f, 0.2f, -0.16f, 0.28f, -0.02f, outline = false)
@@ -252,7 +253,7 @@ private fun Pen.art(food: Food) {
             line(STEM, 0.04f, 0.44f, -0.06f, 0.48f, -0.18f)
         }
         Food.Mushroom -> {
-            part(CREAM, R(0f, 0.2f, 0.28f, 0.38f, 0.1f))
+            part(CREAM, RR(0f, 0.2f, 0.28f, 0.38f, 0.1f))
             part(food.crumb, dome(0f, 0.04f, 0.44f, 0.4f))
             dots(WHITE, 0.055f, -0.2f, -0.08f, 0.06f, -0.2f, 0.24f, -0.04f)
             dots(WHITE, 0.035f, -0.04f, -0.02f, -0.3f, 0.0f)
@@ -265,7 +266,7 @@ private fun Pen.art(food: Food) {
         }
         Food.Pepper -> {
             part(food.crumb, C(-0.16f, 0.06f, 0.24f), C(0.16f, 0.06f, 0.24f), O(0f, 0.14f, 0.46f, 0.6f))
-            part(LEAF_D, R(0f, -0.24f, 0.09f, 0.16f, 0.03f))
+            part(LEAF_D, RR(0f, -0.24f, 0.09f, 0.16f, 0.03f))
             shine(-0.2f, 0.02f, 0.08f, 0.2f)
         }
         Food.Candy -> {
@@ -289,25 +290,25 @@ private fun Pen.art(food: Food) {
             part(RED, C(0.04f, -0.42f, 0.06f))
         }
         Food.Chocolate -> {
-            part(food.crumb, R(0f, 0.04f, 0.56f, 0.82f, 0.06f))
-            for (r in 0..2) for (k in 0..1) fill(c(0xFF8A5131), R(-0.13f + k * 0.26f, -0.22f + r * 0.26f, 0.2f, 0.2f, 0.03f))
+            part(food.crumb, RR(0f, 0.04f, 0.56f, 0.82f, 0.06f))
+            for (r in 0..2) for (k in 0..1) fill(c(0xFF8A5131), RR(-0.13f + k * 0.26f, -0.22f + r * 0.26f, 0.2f, 0.2f, 0.03f))
             part(c(0xFFCFD6DE), P(0.28f, 0.12f, 0.28f, 0.45f, -0.28f, 0.45f, -0.28f, 0.22f))
         }
         Food.Macaron -> {
             part(food.crumb, O(0f, 0.14f, 0.72f, 0.3f))
-            part(CREAM, R(0f, 0f, 0.66f, 0.12f, 0.05f))
+            part(CREAM, RR(0f, 0f, 0.66f, 0.12f, 0.05f))
             part(food.crumb, O(0f, -0.13f, 0.72f, 0.3f))
             shine(-0.12f, -0.18f, 0.2f, 0.07f)
         }
         Food.Pizza -> {
             part(food.crumb, P(-0.36f, -0.26f, 0.36f, -0.26f, 0f, 0.46f))
-            part(c(0xFFD38B3C), R(0f, -0.3f, 0.82f, 0.15f, 0.07f))
+            part(c(0xFFD38B3C), RR(0f, -0.3f, 0.82f, 0.15f, 0.07f))
             part(c(0xFFD84A3A), C(-0.1f, -0.08f, 0.07f)); part(c(0xFFD84A3A), C(0.12f, -0.12f, 0.06f)); part(c(0xFFD84A3A), C(0.01f, 0.14f, 0.06f))
         }
         Food.Burger -> {
-            part(c(0xFFE8A955), R(0f, 0.3f, 0.76f, 0.14f, 0.07f))
-            part(food.crumb, R(0f, 0.17f, 0.82f, 0.14f, 0.07f))
-            part(c(0xFF7CC44A), R(0f, 0.06f, 0.86f, 0.08f, 0.04f))
+            part(c(0xFFE8A955), RR(0f, 0.3f, 0.76f, 0.14f, 0.07f))
+            part(food.crumb, RR(0f, 0.17f, 0.82f, 0.14f, 0.07f))
+            part(c(0xFF7CC44A), RR(0f, 0.06f, 0.86f, 0.08f, 0.04f))
             part(c(0xFFE8A955), dome(0f, 0.02f, 0.4f, 0.36f))
             dots(CREAM, 0.022f, -0.14f, -0.16f, 0.04f, -0.22f, 0.18f, -0.12f, -0.02f, -0.08f)
         }
@@ -331,11 +332,11 @@ private fun Pen.art(food: Food) {
             line(c(0xFFD8C6A3), 0.025f, -0.18f, -0.18f, -0.1f, 0.0f, outline = false)
             line(c(0xFFD8C6A3), 0.025f, 0f, -0.26f, 0f, -0.02f, outline = false)
             line(c(0xFFD8C6A3), 0.025f, 0.18f, -0.18f, 0.1f, 0.0f, outline = false)
-            fill(c(0x33000000), R(0f, 0.2f, 0.84f, 0.04f, 0.02f))
+            fill(c(0x33000000), RR(0f, 0.2f, 0.84f, 0.04f, 0.02f))
         }
         Food.Onigiri -> {
             part(food.crumb, P(0f, -0.38f, 0.39f, 0.3f, -0.39f, 0.3f))
-            part(c(0xFF1E3B2F), R(0f, 0.2f, 0.3f, 0.22f, 0.03f))
+            part(c(0xFF1E3B2F), RR(0f, 0.2f, 0.3f, 0.22f, 0.03f))
         }
         Food.Sushi -> {
             part(c(0xFF1E3B2F), C(0f, 0f, 0.39f))
@@ -356,8 +357,8 @@ private fun Pen.art(food: Food) {
             part(food.crumb, O(0f, 0.26f, 0.82f, 0.22f))
             part(food.crumb, O(0f, 0.12f, 0.8f, 0.22f))
             part(food.crumb, O(0f, -0.02f, 0.78f, 0.22f))
-            part(c(0xFF9A5A1E), O(0f, -0.05f, 0.56f, 0.13f), R(-0.18f, 0.06f, 0.06f, 0.16f, 0.03f))
-            part(c(0xFFFFE57A), R(0f, -0.12f, 0.16f, 0.1f, 0.02f))
+            part(c(0xFF9A5A1E), O(0f, -0.05f, 0.56f, 0.13f), RR(-0.18f, 0.06f, 0.06f, 0.16f, 0.03f))
+            part(c(0xFFFFE57A), RR(0f, -0.12f, 0.16f, 0.1f, 0.02f))
         }
         Food.Watermelon -> {
             part(c(0xFF3E9E3E), dome(0f, -0.14f, 0.46f, 0.5f, upper = false))
@@ -397,14 +398,14 @@ private fun Pen.art(food: Food) {
         Food.Pumpkin -> {
             part(food.crumb, O(-0.2f, 0.06f, 0.38f, 0.62f), O(0.2f, 0.06f, 0.38f, 0.62f))
             part(food.crumb, O(0f, 0.06f, 0.42f, 0.66f))
-            part(c(0xFF6E8A2E), R(0f, -0.3f, 0.1f, 0.14f, 0.03f))
+            part(c(0xFF6E8A2E), RR(0f, -0.3f, 0.1f, 0.14f, 0.03f))
             shine(-0.06f, -0.06f, 0.07f, 0.2f)
         }
         Food.Honey -> {
             part(c(0xFFE09A2A), O(0f, 0.12f, 0.76f, 0.66f))
-            part(c(0xFFC98A4A), R(0f, -0.21f, 0.56f, 0.12f, 0.05f))
+            part(c(0xFFC98A4A), RR(0f, -0.21f, 0.56f, 0.12f, 0.05f))
             part(food.crumb, P(-0.24f, -0.16f, 0.24f, -0.16f, 0.24f, -0.06f, 0.1f, -0.06f, 0.08f, 0.06f, 0.02f, -0.06f, -0.24f, -0.06f))
-            fill(c(0xFFFFE6A0), R(0f, 0.16f, 0.34f, 0.2f, 0.04f))
+            fill(c(0xFFFFE6A0), RR(0f, 0.16f, 0.34f, 0.2f, 0.04f))
         }
         Food.Popcorn -> {
             part(food.crumb, C(-0.2f, -0.2f, 0.13f), C(0f, -0.3f, 0.14f), C(0.2f, -0.2f, 0.13f), C(-0.08f, -0.14f, 0.12f), C(0.1f, -0.14f, 0.12f))
@@ -413,27 +414,27 @@ private fun Pen.art(food: Food) {
             fill(RED, P(0.08f, -0.12f, 0.2f, -0.12f, 0.14f, 0.46f, 0.06f, 0.46f))
         }
         Food.Waffle -> {
-            part(food.crumb, R(0f, 0f, 0.78f, 0.78f, 0.14f))
+            part(food.crumb, RR(0f, 0f, 0.78f, 0.78f, 0.14f))
             for (k in 0..2) {
                 val v = -0.18f + k * 0.18f
                 line(c(0xFFB9772A), 0.035f, v, -0.34f, v, 0.34f, outline = false)
                 line(c(0xFFB9772A), 0.035f, -0.34f, v, 0.34f, v, outline = false)
             }
-            part(c(0xFFFFE57A), R(0.04f, -0.04f, 0.16f, 0.12f, 0.03f))
+            part(c(0xFFFFE57A), RR(0.04f, -0.04f, 0.16f, 0.12f, 0.03f))
         }
         Food.Pie -> {
             part(c(0xFFE8B66A), P(-0.38f, -0.26f, 0.38f, -0.26f, 0f, 0.46f))
             fill(food.crumb, P(-0.26f, -0.18f, 0.26f, -0.18f, 0f, 0.3f))
             line(c(0xFFE8B66A), 0.04f, -0.16f, -0.2f, 0.06f, 0.2f, outline = false)
             line(c(0xFFE8B66A), 0.04f, 0.16f, -0.2f, -0.06f, 0.2f, outline = false)
-            part(c(0xFFD39A4A), R(0f, -0.3f, 0.84f, 0.14f, 0.07f))
+            part(c(0xFFD39A4A), RR(0f, -0.3f, 0.84f, 0.14f, 0.07f))
         }
         Food.Cake -> {
             line(c(0xFF64B5F6), 0.05f, 0f, -0.18f, 0f, -0.36f)
             part(c(0xFFFFC233), O(0f, -0.43f, 0.07f, 0.1f))
-            part(c(0xFFF3D9A8), R(0f, 0.12f, 0.76f, 0.5f, 0.05f))
-            fill(food.crumb, R(0f, 0.12f, 0.76f, 0.07f, 0.0f))
-            part(food.crumb, R(0f, -0.14f, 0.8f, 0.1f, 0.05f), C(-0.24f, -0.08f, 0.05f), C(0.08f, -0.08f, 0.05f))
+            part(c(0xFFF3D9A8), RR(0f, 0.12f, 0.76f, 0.5f, 0.05f))
+            fill(food.crumb, RR(0f, 0.12f, 0.76f, 0.07f, 0.0f))
+            part(food.crumb, RR(0f, -0.14f, 0.8f, 0.1f, 0.05f), C(-0.24f, -0.08f, 0.05f), C(0.08f, -0.08f, 0.05f))
         }
         Food.ApplePie -> {
             part(c(0xFFD39A4A), C(0f, 0f, 0.42f))
@@ -445,19 +446,19 @@ private fun Pen.art(food: Food) {
         }
         Food.CreamPuff -> {
             part(food.crumb, C(-0.16f, 0.08f, 0.24f), C(0.16f, 0.08f, 0.24f), C(0f, -0.08f, 0.26f))
-            part(CREAM, R(0f, 0.08f, 0.72f, 0.1f, 0.05f))
+            part(CREAM, RR(0f, 0.08f, 0.72f, 0.1f, 0.05f))
             fill(WHITE.copy(alpha = 0.8f), C(-0.1f, -0.18f, 0.04f), C(0.08f, -0.22f, 0.03f), C(0.16f, -0.08f, 0.03f))
         }
         Food.CarrotCake -> {
-            part(c(0xFFD98A3C), R(0f, 0.12f, 0.78f, 0.5f, 0.05f))
-            fill(CREAM, R(0f, 0.12f, 0.78f, 0.07f, 0f))
-            part(CREAM, R(0f, -0.15f, 0.82f, 0.1f, 0.05f))
+            part(c(0xFFD98A3C), RR(0f, 0.12f, 0.78f, 0.5f, 0.05f))
+            fill(CREAM, RR(0f, 0.12f, 0.78f, 0.07f, 0f))
+            part(CREAM, RR(0f, -0.15f, 0.82f, 0.1f, 0.05f))
             part(c(0xFFFF8A1F), P(-0.06f, -0.22f, 0.06f, -0.22f, 0f, -0.04f))
             leaf(0f, -0.28f, 0.12f, 0.08f)
         }
         Food.Sundae -> {
             part(c(0xFFE0F2F7), P(-0.32f, -0.02f, 0.32f, -0.02f, 0.12f, 0.24f, -0.12f, 0.24f))
-            part(c(0xFFE0F2F7), R(0f, 0.34f, 0.08f, 0.2f, 0.02f), R(0f, 0.44f, 0.34f, 0.06f, 0.03f))
+            part(c(0xFFE0F2F7), RR(0f, 0.34f, 0.08f, 0.2f, 0.02f), RR(0f, 0.44f, 0.34f, 0.06f, 0.03f))
             part(food.crumb, C(-0.12f, -0.12f, 0.15f), C(0.12f, -0.12f, 0.15f), C(0f, -0.24f, 0.15f))
             part(RED, C(0f, -0.42f, 0.06f))
         }
@@ -468,8 +469,8 @@ private fun Pen.art(food: Food) {
             dots(WHITE, 0.02f, -0.2f, 0.14f, 0f, -0.02f, 0.16f, -0.18f)
         }
         Food.BirthdayCake -> {
-            part(c(0xFFF6C1D9), R(0f, 0.2f, 0.84f, 0.36f, 0.06f))
-            part(c(0xFFFFF0F5), R(0f, -0.08f, 0.6f, 0.26f, 0.06f))
+            part(c(0xFFF6C1D9), RR(0f, 0.2f, 0.84f, 0.36f, 0.06f))
+            part(c(0xFFFFF0F5), RR(0f, -0.08f, 0.6f, 0.26f, 0.06f))
             for (k in -1..1) {
                 line(c(0xFF64B5F6), 0.04f, k * 0.18f, -0.22f, k * 0.18f, -0.36f)
                 part(c(0xFFFFC233), O(k * 0.18f, -0.42f, 0.06f, 0.09f))
