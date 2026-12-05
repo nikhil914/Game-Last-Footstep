@@ -23,7 +23,7 @@ Prototype built with Kotlin Multiplatform and Compose Multiplatform: one shared 
 
 ## Releasing
 
-Push a tag such as `v0.2.0` and CI attaches `last-footstep-v0.2.0.apk` to a GitHub Release.
+Every push to `main` builds the release APK and attaches it to the GitHub Release named after `versionName` in `androidApp/build.gradle.kts` (for example `v0.1.0`). Bump `versionName` (and `versionCode`) to start a new release.
 
 Without signing secrets, the release APK is signed with the debug key: fine for testing, not for the Play Store.
 For a real key, add these repository secrets: `RELEASE_KEYSTORE_BASE64` (the .jks file, base64), `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD`.
