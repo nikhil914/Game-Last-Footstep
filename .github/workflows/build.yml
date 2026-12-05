@@ -89,6 +89,17 @@ jobs:
         with:
           name: last-footstep-web
           path: shared/build/dist/wasmJs/productionExecutable/
+      # Pull requests from this repo publish a preview build to web-preview, so changes can be checked before merging.
+      - name: Publish web preview for pull requests
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        run: |
+          cd shared/build/dist/wasmJs/productionExecutable
+          rm -rf .git
+          git init -q -b web-preview
+          git add -A
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" \
+            commit -qm "Web preview of ${{ github.event.pull_request.head.sha }}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" web-preview
       - name: Publish web build to the web-dist branch
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
