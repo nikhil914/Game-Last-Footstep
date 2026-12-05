@@ -4,7 +4,14 @@ on:
   push:
     branches: [main]
     tags: ["v*"]
+    # Docs-only changes don't need the Android, iOS and web builds.
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
   pull_request:
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
   workflow_dispatch:
 
 jobs:
