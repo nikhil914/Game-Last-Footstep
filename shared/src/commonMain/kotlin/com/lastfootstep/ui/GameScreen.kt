@@ -1,0 +1,653 @@
+package com.lastfootstep.ui
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.lastfootstep.data.Progress
+import com.lastfootstep.data.Sfx
+import com.lastfootstep.game.Attempt
+import com.lastfootstep.game.Daily
+import com.lastfootstep.game.Dir
+import com.lastfootstep.game.Game
+import com.lastfootstep.game.Levels
+import com.lastfootstep.game.Stars
+import com.lastfootstep.game.Status
+import com.lastfootstep.game.lastGoodLength
+import com.lastfootstep.game.leftBehind
+import com.lastfootstep.game.strandedTiles
+import com.lastfootstep.ui.character.Hat
+import com.lastfootstep.ui.food.Food
+import com.lastfootstep.ui.theme.Ink
+import com.lastfootstep.ui.theme.Worlds
+import kotlinx.coroutines.delay
+
+data class DailyDate(val day: Int, val year: Int, val month: Int, val dayOfMonth: Int)
+
+private class WinResult(val stars: Int, val newFood: Boolean, val bonusHints: Int, val worldDone: Boolean, val streak: Int)
+
+@Composable
+fun GameScreen(progress: Progress, levelIndex: Int?, daily: DailyDate?, onNext: () -> Unit) {
+    val level = remember(levelIndex, daily) { if (daily != null) Daily.level(daily.day) else Levels.all[levelIndex ?: 0] }
+    val food = if (daily != null) Food.levelFoods[daily.day.mod(Food.levelFoods.size)] else Food.forLevel(levelIndex ?: 0)
+    val world = if (daily != null) Worlds.daily else Worlds.of(levelIndex ?: 0)
+    val isFirstLevel = levelIndex == 0
+
+    var game by remember(level) { mutableStateOf(Game(level)) }
+    var attempt by remember(level) { mutableStateOf(Attempt()) }
+    var hintTile by remember(level) { mutableStateOf<Int?>(null) }
+    var note by remember(level) { mutableStateOf<String?>(null) }
+    var bonk by remember(level) { mutableIntStateOf(0) }
+    var fails by remember(level) { mutableIntStateOf(0) }
+    var showLesson by remember(level) { mutableStateOf(true) }
+    var result by remember(level) { mutableStateOf<WinResult?>(null) }
+    var showHelp by remember { mutableStateOf(false) }
+    val haptic = LocalHapticFeedback.current
+    val focus = remember { FocusRequester() }
+
+    LaunchedEffect(levelIndex) {
+        if (levelIndex != null) progress.edit { lastLevel = levelIndex }
+    }
+
+    fun buzz(t: HapticFeedbackType) {
+        if (progress.haptics) haptic.performHapticFeedback(t)
+    }
+
+    fun onWin(g: Game) {
+        val stars = Stars.of(level, attempt)
+        if (daily != null) {
+            val first = progress.dailyLastDay != daily.day
+            if (first) {
+                progress.edit {
+                    val week = daily.day / 7
+                    dailyStreak = when {
+                        dailyLastDay == daily.day - 1 -> dailyStreak + 1
+                        dailyLastDay == daily.day - 2 && dailyFreezeWeek != week -> {
+                            dailyFreezeWeek = week
+                            dailyStreak + 1
+                        }
+                        else -> 1
+                    }
+                    dailyLastDay = daily.day
+                    if (dailyStreak > dailyBest) dailyBest = dailyStreak
+                }
+                progress.addHints(1)
+            }
+            result = WinResult(stars, false, if (first) 1 else 0, false, progress.dailyStreak)
+            return
+        }
+        val idx = levelIndex ?: return
+        val w = Worlds.of(idx)
+        val worldWasDone = w.levels.all { progress.stars[it] > 0 }
+        val newFood = progress.stars[idx] == 0
+        var bonus = progress.recordClear(idx, stars)
+        val worldDone = !worldWasDone && w.levels.all { progress.stars[it] > 0 }
+        if (worldDone) {
+            progress.addHints(2)
+            bonus += 2
+        }
+        result = WinResult(stars, newFood, bonus, worldDone, 0)
+    }
+
+    fun commit(next: Game, undo: Boolean = false) {
+        if (next == game) return
+        val forward = next.path.size == game.path.size + 1
+        game = next
+        hintTile = null
+        note = null
+        showLesson = false
+        if (isFirstLevel) progress.markSeen("drag")
+        if (forward) {
+            Sfx.chomp(next.path.size - 2)
+            buzz(HapticFeedbackType.SegmentTick)
+        } else if (undo) {
+            Sfx.undo()
+            buzz(HapticFeedbackType.GestureThresholdActivate)
+        }
+        when (next.status) {
+            Status.Won -> {
+                Sfx.win()
+                buzz(HapticFeedbackType.Confirm)
+                onWin(next)
+            }
+            Status.Stuck, Status.EarlyExit -> {
+                fails++
+                Sfx.fail()
+                buzz(HapticFeedbackType.Reject)
+                if (fails >= 3 && progress.wallet == 0) {
+                    progress.addHints(1)
+                    note = "Here's a free hint for this one."
+                }
+            }
+            Status.Playing -> Unit
+        }
+    }
+
+    fun invalid() {
+        bonk++
+        Sfx.bonk()
+        buzz(HapticFeedbackType.Reject)
+    }
+
+    fun step(d: Dir) {
+        val next = game.move(d)
+        if (next == game && game.status == Status.Playing) invalid() else commit(next)
+    }
+
+    fun undo() {
+        if (game.path.size <= 1 || result != null) return
+        attempt = attempt.copy(undos = attempt.undos + 1)
+        commit(game.undo(), undo = true)
+    }
+
+    fun restart() {
+        if (game.path.size <= 1 || result != null) return
+        attempt = attempt.copy(restarts = attempt.restarts + 1)
+        Sfx.drop()
+        commit(game.restart())
+    }
+
+    fun tapTile(i: Int) {
+        if (result != null) return
+        val p = game.path
+        when {
+            i in game.moves -> commit(game.moveTo(i))
+            p.size >= 2 && i == p[p.size - 2] -> undo()
+            i == game.current -> Unit
+            game.status == Status.Playing -> invalid()
+        }
+    }
+
+    fun dragTo(i: Int) {
+        if (result != null) return
+        val p = game.path
+        when {
+            p.size >= 2 && i == p[p.size - 2] -> undo()
+            i in game.moves -> commit(game.moveTo(i))
+        }
+    }
+
+    fun hint() {
+        if (result != null) return
+        if (game.status != Status.Playing) {
+            // After a loss the hint button rewinds to the last step that still leads somewhere.
+            val k = game.lastGoodLength()
+            attempt = attempt.copy(undos = attempt.undos + (game.path.size - k))
+            commit(game.copy(path = game.path.take(k)), undo = true)
+            note = "Rewound to your last good step."
+            return
+        }
+        val h = game.hint()
+        if (h == null) {
+            val k = game.lastGoodLength()
+            attempt = attempt.copy(undos = attempt.undos + (game.path.size - k))
+            commit(game.copy(path = game.path.take(k)), undo = true)
+            note = "That path strands a plate. Rewound to your last good step."
+            return
+        }
+        if (progress.wallet <= 0) {
+            note = "No hints left. Earn them with 3-star clears and the daily plate."
+            Sfx.bonk()
+            return
+        }
+        progress.addHints(-1)
+        attempt = attempt.copy(hints = attempt.hints + 1)
+        hintTile = h
+        Sfx.hint()
+    }
+
+    LaunchedEffect(Unit) {
+        try {
+            focus.requestFocus()
+        } catch (_: IllegalStateException) {
+        }
+    }
+
+    // Stars ping one by one on the win sheet.
+    LaunchedEffect(result) {
+        val r = result ?: return@LaunchedEffect
+        delay(900)
+        for (s in 1..r.stars) {
+            Sfx.star(s)
+            buzz(HapticFeedbackType.Confirm)
+            delay(260)
+        }
+    }
+
+    val stranded = remember(game, progress.strandWarning) {
+        when {
+            game.status == Status.Stuck || game.status == Status.EarlyExit -> game.leftBehind().toSet()
+            progress.strandWarning -> game.strandedTiles()
+            else -> emptySet()
+        }
+    }
+    val ghostTarget = remember(game) {
+        if (isFirstLevel && !progress.seen("drag") && game.path.size == 1) game.hint() else null
+    }
+    val showMoves = progress.showMoves || (levelIndex != null && levelIndex < 9)
+
+    val statusText = note ?: when (game.status) {
+        Status.Playing -> "${game.remaining} plate${plural(game.remaining)} left"
+        Status.Won -> "Clean plate!"
+        Status.Stuck -> "Stuck. ${game.remaining} plate${plural(game.remaining)} out of reach."
+        Status.EarlyExit -> "Dessert's for clean plates. ${game.remaining} left."
+    }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .tablecloth(world)
+            .focusRequester(focus)
+            .focusable()
+            .onPreviewKeyEvent { e ->
+                if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                when (e.key) {
+                    Key.DirectionUp, Key.W -> step(Dir.Up)
+                    Key.DirectionDown, Key.S -> step(Dir.Down)
+                    Key.DirectionLeft, Key.A -> step(Dir.Left)
+                    Key.DirectionRight, Key.D -> step(Dir.Right)
+                    Key.Z, Key.U, Key.Backspace -> undo()
+                    Key.R -> restart()
+                    Key.H -> hint()
+                    Key.M -> progress.edit { sound = !sound; Sfx.enabled = sound }
+                    Key.Escape -> Nav.back()
+                    Key.N, Key.Enter -> if (result != null) onNext() else return@onPreviewKeyEvent false
+                    else -> return@onPreviewKeyEvent false
+                }
+                true
+            }
+            .safeDrawingPadding(),
+    ) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val wide = maxWidth >= 640.dp && maxWidth > maxHeight
+            val board: @Composable (Modifier) -> Unit = { m ->
+                Board(
+                    game = game,
+                    food = food,
+                    look = BoardLook(showMoves, progress.reduceMotion, progress.highContrast, Hat.entries[progress.hat.coerceIn(0, Hat.entries.lastIndex)], world.dessert),
+                    hintTile = hintTile,
+                    marked = stranded,
+                    bonk = bonk,
+                    ghostTarget = ghostTarget,
+                    onTap = ::tapTile,
+                    onDragTo = ::dragTo,
+                    onSwipe = ::step,
+                    a11yLabel = "Table with ${level.size} plates of ${food.label}. You are on plate ${game.walked}. $statusText",
+                    a11yActions = listOf(
+                        "Move up" to { step(Dir.Up) },
+                        "Move down" to { step(Dir.Down) },
+                        "Move left" to { step(Dir.Left) },
+                        "Move right" to { step(Dir.Right) },
+                        "Undo" to { undo() },
+                        "Hint" to { hint() },
+                    ),
+                    modifier = m,
+                )
+            }
+            val title = if (daily != null) "Daily plate" else "${(levelIndex ?: 0) + 1} · ${level.name}"
+            val chip = if (daily != null) {
+                "${daily.year}-${daily.month.toString().padStart(2, '0')}-${daily.dayOfMonth.toString().padStart(2, '0')}"
+            } else {
+                val w = Worlds.of(levelIndex ?: 0)
+                "${w.name} · ${(levelIndex ?: 0) - w.levels.first + 1}/${w.levels.count()}"
+            }
+            val controls: @Composable () -> Unit = {
+                val buttons = listOf<@Composable () -> Unit>(
+                    { RoundButton(Icon.Undo, "Undo", ::undo, enabled = game.path.size > 1 && result == null) },
+                    { RoundButton(Icon.Restart, "Restart", ::restart, enabled = game.path.size > 1 && result == null) },
+                    {
+                        val lost = game.status == Status.Stuck || game.status == Status.EarlyExit
+                        RoundButton(
+                            if (lost) Icon.Undo else Icon.Hint,
+                            if (lost) "Rewind" else "Hint",
+                            ::hint,
+                            enabled = result == null,
+                            badge = if (lost) null else progress.wallet.toString(),
+                            highlight = levelIndex == 4 && !progress.seen("hint"),
+                        )
+                    },
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(22.dp), verticalAlignment = Alignment.Top) {
+                    (if (progress.leftHanded) buttons.reversed() else buttons).forEach { it() }
+                }
+            }
+            val header: @Composable () -> Unit = {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    SmallIconButton(Icon.Back, "Back to map") { Nav.back() }
+                    Box(
+                        Modifier.clip(RoundedCornerShape(14.dp)).background(Ink.card.copy(alpha = 0.85f)).padding(horizontal = 10.dp, vertical = 4.dp),
+                    ) { Text(chip, color = Ink.inkSoft, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+                    Spacer(Modifier.weight(1f))
+                    SmallIconButton(Icon.Help, "How to play") { showHelp = true }
+                    SmallIconButton(Icon.Settings, "Settings") { Nav.go(Screen.Settings) }
+                }
+                Text(
+                    title, color = Ink.ink, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp).clickable { showLesson = !showLesson },
+                )
+                AnimatedVisibility(showLesson && game.path.size == 1) {
+                    SpeechBubble(level.lesson, Modifier.padding(top = 6.dp)) { showLesson = false }
+                }
+            }
+            val progressRow: @Composable () -> Unit = {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        statusText,
+                        color = if (note != null) Ink.inkSoft else Ink.ink,
+                        fontSize = 17.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    BellyMeter(game.walked.toFloat() / level.size, food.crumb, Modifier.widthIn(max = 280.dp).fillMaxWidth())
+                }
+            }
+
+            if (wide) {
+                Row(Modifier.fillMaxSize().padding(12.dp)) {
+                    board(Modifier.weight(1f).fillMaxHeight())
+                    Column(
+                        Modifier.width(320.dp).fillMaxHeight().padding(start = 12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) { header() }
+                        progressRow()
+                        controls()
+                    }
+                }
+            } else {
+                Column(
+                    Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    header()
+                    board(Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp))
+                    progressRow()
+                    Spacer(Modifier.height(12.dp))
+                    controls()
+                    Spacer(Modifier.height(10.dp))
+                }
+            }
+        }
+
+        val lost = game.status == Status.Stuck || game.status == Status.EarlyExit
+        Sheet(visible = result != null || lost) {
+            val r = result
+            if (r != null) {
+                WinSheet(r, food, daily, levelIndex, onNext = onNext, onReplay = {
+                    result = null
+                    attempt = Attempt()
+                    game = Game(level)
+                }, onMap = { Nav.back() })
+            } else if (lost) {
+                FailSheet(
+                    early = game.status == Status.EarlyExit,
+                    left = game.remaining,
+                    firstEarly = game.status == Status.EarlyExit && !progress.seen("early"),
+                    onUndo = {
+                        if (game.status == Status.EarlyExit) progress.markSeen("early")
+                        undo()
+                    },
+                    onRewind = { hint() },
+                    onRestart = { restart() },
+                )
+            }
+        }
+
+        if (showHelp) HelpOverlay { showHelp = false }
+    }
+
+    LaunchedEffect(levelIndex) {
+        if (levelIndex == 4) {
+            delay(4000)
+            progress.markSeen("hint")
+        }
+    }
+}
+
+@Composable
+private fun BellyMeter(fraction: Float, color: Color, modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .height(14.dp)
+            .clip(RoundedCornerShape(7.dp))
+            .background(Ink.card.copy(alpha = 0.8f))
+            .border(2.dp, Ink.ink.copy(alpha = 0.7f), RoundedCornerShape(7.dp)),
+    ) {
+        Box(Modifier.fillMaxHeight().fillMaxWidth(fraction.coerceIn(0f, 1f)).background(color))
+    }
+}
+
+@Composable
+private fun Sheet(visible: Boolean, content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxSize()) {
+        AnimatedVisibility(visible, enter = fadeIn(tween(200)), exit = fadeOut(tween(150))) {
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.18f)).clickable(remember { MutableInteractionSource() }, null) {})
+        }
+        AnimatedVisibility(
+            visible,
+            modifier = Modifier.align(Alignment.BottomCenter),
+            enter = slideInVertically(tween(320, delayMillis = 450)) { it } + fadeIn(tween(200, delayMillis = 450)),
+            exit = slideOutVertically(tween(200)) { it } + fadeOut(tween(150)),
+        ) {
+            Box(
+                Modifier
+                    .widthIn(max = 520.dp)
+                    .fillMaxWidth()
+                    .safeDrawingPadding()
+                    .padding(10.dp)
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(Ink.paper)
+                    .border(2.dp, Ink.ink.copy(alpha = 0.85f), RoundedCornerShape(28.dp))
+                    .padding(20.dp),
+            ) { content() }
+        }
+    }
+}
+
+@Composable
+private fun WinSheet(r: WinResult, food: Food, daily: DailyDate?, levelIndex: Int?, onNext: () -> Unit, onReplay: () -> Unit, onMap: () -> Unit) {
+    @Suppress("DEPRECATION")
+    val clipboard = LocalClipboardManager.current
+    var copied by remember { mutableStateOf(false) }
+    var shown by remember { mutableIntStateOf(0) }
+    LaunchedEffect(r) {
+        delay(900)
+        for (s in 1..r.stars) {
+            shown = s
+            delay(260)
+        }
+    }
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+        Text(if (r.worldDone) "World cleared!" else "Clean plate!", color = Ink.ink, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+        Spacer(Modifier.height(8.dp))
+        StarRow(shown, 40.dp)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            when (r.stars) {
+                3 -> "Perfect: no hints, no restarts."
+                2 -> "Two stars. Three needs no restarts and only a few undos."
+                else -> "One star. Try it without a hint for more."
+            },
+            color = Ink.muted, fontSize = 14.sp, textAlign = TextAlign.Center,
+        )
+        if (r.newFood || r.bonusHints > 0 || daily != null) {
+            Spacer(Modifier.height(12.dp))
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Ink.card).padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                FoodBadge(food, 52.dp)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    if (daily != null) {
+                        Text("Daily streak: ${r.streak}", color = Ink.ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    } else if (r.newFood) {
+                        Text("Added to your pantry: ${food.label}", color = Ink.ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Text(food.line, color = Ink.muted, fontSize = 13.sp)
+                    }
+                    if (r.bonusHints > 0) Text("+${r.bonusHints} hint${plural(r.bonusHints)}", color = Ink.success, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                }
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        if (daily != null) {
+            PillButton(if (copied) "Copied!" else "Share result", {
+                val stars = "★".repeat(r.stars) + "☆".repeat(3 - r.stars)
+                clipboard.setText(AnnotatedString("Last Footstep · Daily plate ${daily.year}-${daily.month}-${daily.dayOfMonth} · $stars · streak ${r.streak}"))
+                copied = true
+            }, Modifier.fillMaxWidth(), icon = Icon.Share)
+            Spacer(Modifier.height(10.dp))
+            PillButton("Back to map", onMap, Modifier.fillMaxWidth(), primary = false)
+        } else {
+            val last = levelIndex == Levels.all.lastIndex
+            PillButton(if (last) "Back to map" else "Next level", if (last) onMap else onNext, Modifier.fillMaxWidth(), icon = if (last) null else Icon.Play)
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                PillButton("Replay", onReplay, Modifier.weight(1f), primary = false)
+                PillButton("Map", onMap, Modifier.weight(1f), primary = false)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FailSheet(early: Boolean, left: Int, firstEarly: Boolean, onUndo: () -> Unit, onRewind: () -> Unit, onRestart: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+        Text(if (early) "Dessert before dinner!" else "Stuck!", color = Ink.ink, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            if (early) {
+                if (firstEarly) {
+                    "The covered dish only opens once every plate is eaten. $left plate${plural(left)} still waiting. Plan a route that saves the dish for last."
+                } else {
+                    "$left plate${plural(left)} left behind. The dish opens last."
+                }
+            } else {
+                "No plate next to you is left. The circled plates can't be reached anymore."
+            },
+            color = Ink.inkSoft, fontSize = 15.sp, textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(16.dp))
+        PillButton("Undo last bite", onUndo, Modifier.fillMaxWidth(), icon = Icon.Undo)
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            PillButton("Rewind", onRewind, Modifier.weight(1f), primary = false)
+            PillButton("Restart", onRestart, Modifier.weight(1f), primary = false)
+        }
+    }
+}
+
+@Composable
+private fun HelpOverlay(onClose: () -> Unit) {
+    Box(
+        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)).clickable(remember { MutableInteractionSource() }, null, onClick = onClose),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier
+                .widthIn(max = 460.dp)
+                .padding(20.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(Ink.paper)
+                .border(2.dp, Ink.ink, RoundedCornerShape(24.dp))
+                .clickable(remember { MutableInteractionSource() }, null) {}
+                .verticalScroll(rememberScrollState())
+                .padding(20.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("How to play", color = Ink.ink, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                SmallIconButton(Icon.Close, "Close", onClose)
+            }
+            HelpRow(Food.Apple, "Eat every plate", "Walk to a plate next to you (up, down, left or right) and Nom eats it.")
+            HelpRow(Food.Cookie, "Plates fall behind you", "The plate you leave drops off the table. There's no way back.")
+            HelpRow(Food.BirthdayCake, "Dessert last", "Finish on the covered dish, and only after every plate is eaten.")
+            Spacer(Modifier.height(10.dp))
+            Text("Controls", color = Ink.ink, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+            Text(
+                "Drag across plates, tap the next plate, or flick. Drag back onto the last plate to undo.\n" +
+                    "Keys: arrows or WASD move, Z undo, R restart, H hint, M mute, Esc map.",
+                color = Ink.inkSoft, fontSize = 14.sp,
+            )
+            Spacer(Modifier.height(10.dp))
+            Text("Stars", color = Ink.ink, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+            Text("1 star for a clear, 2 with no hint, 3 with no hint, no restart and only a few undos.", color = Ink.inkSoft, fontSize = 14.sp)
+            Spacer(Modifier.height(10.dp))
+            Text("Accessibility", color = Ink.ink, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+            Text(
+                "Settings has reduce motion, high-contrast plates, left-handed buttons, and switches for sound and haptics. " +
+                    "Screen readers get move, undo and hint actions on the table.",
+                color = Ink.inkSoft, fontSize = 14.sp,
+            )
+        }
+    }
+}
+
+@Composable
+private fun HelpRow(food: Food, title: String, body: String) {
+    Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        FoodBadge(food, 48.dp)
+        Spacer(Modifier.width(12.dp))
+        Column {
+            Text(title, color = Ink.ink, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+            Text(body, color = Ink.inkSoft, fontSize = 14.sp)
+        }
+    }
+}
+
+internal fun plural(n: Int) = if (n == 1) "" else "s"
