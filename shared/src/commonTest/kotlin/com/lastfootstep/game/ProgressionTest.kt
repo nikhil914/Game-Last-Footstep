@@ -29,12 +29,16 @@ class ProgressionTest {
 
     @Test
     fun everyLevelHasItsOwnFoodAndWorld() {
-        assertEquals(Levels.all.size, Food.levelFoods.size)
-        assertEquals(Levels.all.size, Levels.all.indices.map { Food.forLevel(it) }.toSet().size)
+        // The first 50 levels each serve their own food; levels 51-100 serve them again in order.
+        val foods = Food.levelFoods.size
+        assertEquals(50, foods)
+        assertEquals(foods, (0 until foods).map { Food.forLevel(it) }.toSet().size)
+        for (i in foods until Levels.all.size) assertEquals(Food.forLevel(i - foods), Food.forLevel(i))
         assertEquals(6, Food.entries.count { it.isDessert })
         val covered = Worlds.all.flatMap { it.levels.toList() }
         assertEquals(Levels.all.indices.toList(), covered)
-        assertEquals(Worlds.all.size, Worlds.all.map { it.dessert }.toSet().size)
+        // The first six worlds each have their own dessert; later worlds reuse them.
+        assertEquals(6, Worlds.all.take(6).map { it.dessert }.toSet().size)
     }
 
     @Test
