@@ -35,11 +35,15 @@ jobs:
           if [ -n "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" ]; then
             echo "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/release.jks"
             export RELEASE_KEYSTORE_PATH="$RUNNER_TEMP/release.jks"
+            echo "Signing with the release key"
+          else
+            echo "::warning::No release signing secrets: release APK is signed with the debug key"
           fi
           ./gradlew :androidApp:assembleRelease
           VERSION=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' androidApp/build.gradle.kts)
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           cp androidApp/build/outputs/apk/release/*.apk "last-footstep-v$VERSION.apk"
+          "$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs "last-footstep-v$VERSION.apk" | head -3
         env:
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
