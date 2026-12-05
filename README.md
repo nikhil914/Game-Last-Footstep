@@ -9,7 +9,7 @@ Prototype built with Kotlin Multiplatform and Compose Multiplatform: one shared 
 
 ## Play
 
-- **Android:** open the latest run of the **Build** workflow under the Actions tab and download the `last-footstep-debug-apk` artifact. Unzip it and install the APK on your phone (allow installs from unknown sources).
+- **Android:** download `last-footstep-vX.Y.Z.apk` from the latest release on the Releases page and install it. Or open the latest run of the **Build** workflow under the Actions tab and download the `last-footstep-debug-apk` artifact. Unzip it and install the APK on your phone (allow installs from unknown sources).
 - **Browser:** `./gradlew :shared:wasmJsBrowserDevelopmentRun` opens it in your browser. CI also uploads a ready-to-host build as the `last-footstep-web` artifact.
 - **Desktop (Windows, macOS, Linux):** `./gradlew :desktopApp:run` (on Windows: `gradlew.bat :desktopApp:run`). Quickest way to try it with a keyboard.
 - **Android Studio:** open the folder and run the `androidApp` configuration.
@@ -20,6 +20,13 @@ Prototype built with Kotlin Multiplatform and Compose Multiplatform: one shared 
   open iosApp.xcodeproj
   ```
   Then pick a simulator or your phone and press Run. The Kotlin framework builds automatically.
+
+## Releasing
+
+Push a tag such as `v0.2.0` and CI attaches `last-footstep-v0.2.0.apk` to a GitHub Release.
+
+Without signing secrets, the release APK is signed with the debug key: fine for testing, not for the Play Store.
+For a real key, add these repository secrets: `RELEASE_KEYSTORE_BASE64` (the .jks file, base64), `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD`.
 
 ## Controls
 

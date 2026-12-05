@@ -21,6 +21,27 @@ android {
         versionName = "0.1.0"
     }
 
+    signingConfigs {
+        // Real release key comes from CI secrets when they exist.
+        // Without them the release build is signed with the debug key so it still installs for testing.
+        val storePath = System.getenv("RELEASE_KEYSTORE_PATH")
+        if (storePath != null) {
+            create("release") {
+                storeFile = file(storePath)
+                storePassword = System.getenv("RELEASE_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("RELEASE_KEY_ALIAS")
+                keyPassword = System.getenv("RELEASE_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+        }
+    }
+
     buildFeatures {
         compose = true
     }
