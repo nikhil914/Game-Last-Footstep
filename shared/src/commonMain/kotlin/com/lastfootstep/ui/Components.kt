@@ -31,10 +31,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -48,7 +51,6 @@ import com.lastfootstep.ui.character.Hat
 import com.lastfootstep.ui.character.NomPose
 import com.lastfootstep.ui.character.drawNom
 import com.lastfootstep.ui.food.Food
-import com.lastfootstep.ui.food.drawCloche
 import com.lastfootstep.ui.food.drawFood
 import com.lastfootstep.ui.food.drawPlate
 import com.lastfootstep.ui.theme.Ink
@@ -209,7 +211,12 @@ fun FoodBadge(food: Food, size: Dp, locked: Boolean = false, silhouette: Boolean
         val cell = this.size.minDimension
         val c = Offset(this.size.width / 2, this.size.height / 2)
         if (locked) {
-            drawCloche(c, cell, 0f, 0f, food)
+            // Greyed plate with the food as a silhouette: you can see what's coming, not taste it yet.
+            drawPlate(c, cell, Color(0xFFD8CFC4), Color(0xFFEDE7DF))
+            drawIntoCanvas { it.saveLayer(Rect(Offset.Zero, this.size), Paint()) }
+            drawFood(food, c, cell * 0.62f)
+            drawRect(Color(0xFFC2B6A8), blendMode = BlendMode.SrcAtop)
+            drawIntoCanvas { it.restore() }
         } else {
             drawPlate(c, cell, Ink.plateRim, Ink.plate)
             drawFood(food, c, cell * 0.62f)

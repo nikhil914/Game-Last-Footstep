@@ -27,7 +27,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.PathOperation
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.geometry.Rect
+import com.lastfootstep.game.Level
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -103,6 +109,8 @@ internal fun Board(
     val py = remember(level) { Animatable(startPos.y.toFloat()) }
     val hop = remember(level) { Animatable(0f) }
     val drop = remember(level) { Animatable(if (reduce) 0f else 1f) }
+    // Plates pop onto the table in a diagonal wave when a level opens.
+    val intro = remember(level) { Animatable(if (reduce) 1f else 0f) }
     val squash = remember(level) { Animatable(0f) }
     val mouth = remember(level) { Animatable(0f) }
     val shake = remember(level) { Animatable(0f) }
@@ -112,6 +120,7 @@ internal fun Board(
 
     // Entry: Nom drops onto the start plate.
     LaunchedEffect(level) {
+        if (!reduce) launch { intro.animateTo(1f, tween(INTRO_MS, easing = LinearEasing)) }
         if (!reduce) {
             drop.animateTo(0f, tween(320, easing = FastOutSlowInEasing))
             squash.animateTo(0.18f, tween(60))
@@ -237,7 +246,7 @@ internal fun Board(
     val density = LocalDensity.current
     val geometry = remember { FloatArray(3) }
     BoxWithConstraints(modifier.fillMaxSize()) {
-        val maxCell = with(density) { 96.dp.toPx() }
+        val maxCell = with(density) { 120.dp.toPx() }
         val wPx = with(density) { maxWidth.toPx() }
         val hPx = with(density) { maxHeight.toPx() }
         val cell = minOf(wPx / level.width, hPx / level.height, maxCell)
@@ -257,6 +266,19 @@ internal fun Board(
             return level.indexAt(Pos(x, y))
         }
 
+        val mat = remember(level, cell, origin) { placemat(level, cell, origin) }
+        val matPaint = remember(level, cell) {
+            Paint().apply {
+                color = Color.White.copy(alpha = 0.55f)
+                pathEffect = PathEffect.cornerPathEffect(cell * 0.24f)
+            }
+        }
+        val shadowPaint = remember(level, cell) {
+            Paint().apply {
+                color = Color.Black.copy(alpha = 0.07f)
+                pathEffect = PathEffect.cornerPathEffect(cell * 0.24f)
+            }
+        }
         Canvas(
             Modifier
                 .fillMaxSize()
@@ -317,12 +339,22 @@ internal fun Board(
                 return Offset(origin.x + (p.x + 0.5f) * cell, origin.y + (p.y + 0.5f) * cell)
             }
 
+            // placemat: the room's shape, so the table reads as one piece and holes stand out
+            drawIntoCanvas { it.drawPath(mat.first, shadowPaint) }
+            drawIntoCanvas { it.drawPath(mat.second, matPaint) }
+
             // plates and food
+            val introMs = intro.value * INTRO_MS
+            val span = (level.width + level.height).coerceAtLeast(1)
             for (i in level.tiles.indices) {
                 val g = gone[i].value
                 if (g >= 0.999f) continue
+                val t = level.tiles[i]
+                val pop = ((introMs - (t.x + t.y) * (INTRO_MS - 260f) / span) / 260f).coerceIn(0f, 1f)
+                if (pop <= 0f) continue
+                val popScale = backOut(pop)
                 val c = centerOf(i) + Offset(0f, cell * 0.22f * g)
-                val scale = 1f - 0.4f * g
+                val scale = (1f - 0.4f * g) * popScale
                 val alpha = 1f - g
                 if (i == level.exit) {
                     val wiggle = if (dessertReady && !reduce) 0.5f + 0.5f * sin(breathe * 2 * PI.toFloat() * 3) else 0f
@@ -403,4 +435,27 @@ internal fun Board(
             particles.draw(this, origin, cell)
         }
     }
+}
+
+private const val INTRO_MS = 520
+
+private fun backOut(t: Float): Float {
+    val c1 = 1.70158f
+    val c3 = c1 + 1f
+    val u = t - 1f
+    return 1f + c3 * u * u * u + c1 * u * u
+}
+
+/** Union of all tile squares (slightly padded), plus a copy shifted down for the shadow. */
+private fun placemat(level: Level, cell: Float, origin: Offset): Pair<Path, Path> {
+    val pad = cell * 0.04f
+    var union = Path()
+    for (p in level.tiles) {
+        val r = Path().apply {
+            addRect(Rect(origin.x + p.x * cell - pad, origin.y + p.y * cell - pad, origin.x + (p.x + 1) * cell + pad, origin.y + (p.y + 1) * cell + pad))
+        }
+        union = Path.combine(PathOperation.Union, union, r)
+    }
+    val shadow = Path().apply { addPath(union, Offset(0f, cell * 0.06f)) }
+    return shadow to union
 }

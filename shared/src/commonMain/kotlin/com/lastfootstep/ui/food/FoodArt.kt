@@ -312,10 +312,14 @@ private fun Pen.art(food: Food) {
             dots(CREAM, 0.022f, -0.14f, -0.16f, 0.04f, -0.22f, 0.18f, -0.12f, -0.02f, -0.08f)
         }
         Food.Taco -> {
-            part(c(0xFF7CC44A), C(-0.2f, 0.0f, 0.12f), C(0f, -0.06f, 0.13f), C(0.2f, 0.0f, 0.12f))
-            part(RED, C(-0.08f, -0.06f, 0.06f)); part(RED, C(0.12f, -0.08f, 0.06f))
-            part(food.crumb, dome(0f, 0.04f, 0.44f, 0.38f, upper = false))
-            line(c(0xFFD9A030), 0.025f, -0.24f, 0.18f, 0.24f, 0.18f, outline = false)
+            // folded shell seen from the side: lettuce frills, tomato and cheese peeking out of the fold
+            part(c(0xFF6DBE45), P(-0.36f, 0.02f, -0.3f, -0.14f, -0.2f, -0.04f, -0.12f, -0.2f, -0.02f, -0.08f, 0.08f, -0.22f, 0.16f, -0.08f, 0.28f, -0.18f, 0.36f, 0.02f))
+            part(RED, C(-0.14f, -0.04f, 0.06f)); part(RED, C(0.1f, -0.06f, 0.06f))
+            line(c(0xFFFFD84A), 0.035f, -0.04f, -0.06f, 0.02f, -0.16f, outline = false)
+            line(c(0xFFFFD84A), 0.035f, 0.2f, -0.04f, 0.24f, -0.12f, outline = false)
+            part(food.crumb, dome(0f, 0.0f, 0.46f, 0.42f, upper = false))
+            line(c(0xFFE0A93A), 0.03f, -0.34f, 0.04f, -0.2f, 0.2f, 0f, 0.27f, 0.2f, 0.2f, 0.34f, 0.04f, outline = false)
+            dots(c(0xFFC98A1A), 0.025f, -0.26f, 0.16f, -0.04f, 0.3f, 0.2f, 0.22f, 0.32f, 0.08f, -0.36f, 0.04f)
         }
         Food.HotDog -> {
             part(c(0xFFE8B06A), O(0f, 0.06f, 0.86f, 0.38f))

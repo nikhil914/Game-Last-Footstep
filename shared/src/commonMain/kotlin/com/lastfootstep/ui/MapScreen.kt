@@ -87,7 +87,7 @@ fun MapScreen(progress: Progress) {
     var toast by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
         val at = items.indexOfFirst { it is MapItem.Node && it.index == current }
-        if (at >= 0) listState.scrollToItem((at - 2).coerceAtLeast(0))
+        if (at >= 0) listState.scrollToItem((at - 3).coerceAtLeast(0))
     }
     LaunchedEffect(toast) {
         if (toast != null) {
@@ -100,6 +100,13 @@ fun MapScreen(progress: Progress) {
 
     Box(Modifier.fillMaxSize().background(Ink.paper).safeDrawingPadding()) {
         Column(Modifier.fillMaxSize()) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(bottomStart = 26.dp, bottomEnd = 26.dp))
+                    .tablecloth(Worlds.of(current))
+                    .padding(bottom = 4.dp),
+            ) {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Last Footstep", color = Ink.ink, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
@@ -115,6 +122,7 @@ fun MapScreen(progress: Progress) {
                 SmallIconButton(Icon.Settings, "Settings") { Nav.go(Screen.Settings) }
             }
             DailyCard(progress, todayNumber) { Nav.go(Screen.DailyPlate) }
+            }
             LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                 items(items.size) { k ->
                     when (val it = items[k]) {
