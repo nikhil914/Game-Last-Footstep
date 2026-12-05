@@ -118,7 +118,12 @@ private fun GameScreen() {
         if (i in Levels.all.indices) levelIndex = i
     }
 
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    LaunchedEffect(Unit) {
+        try {
+            focus.requestFocus()
+        } catch (_: IllegalStateException) {
+        }
+    }
 
     Box(
         Modifier
