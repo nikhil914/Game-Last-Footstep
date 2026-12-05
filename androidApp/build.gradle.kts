@@ -6,7 +6,12 @@ plugins {
 
 android {
     namespace = "com.lastfootstep.android"
-    compileSdk = libs.versions.android.compileSdk.get().toInt()
+    // Compose 1.13 libraries require API 37.1 or later to compile against.
+    compileSdk {
+        version = release(libs.versions.android.compileSdk.get().toInt()) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "com.lastfootstep"
