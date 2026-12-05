@@ -50,6 +50,7 @@ object Solver {
                 if (depth == level.size) count++
                 return
             }
+            if (!stillPossible(level, visited, v)) return
             for (u in level.neighbors[v]) if (!visited[u]) {
                 visited[u] = true
                 dfs(u, depth + 1)
@@ -63,7 +64,7 @@ object Solver {
     private fun search(level: Level, visited: BooleanArray, route: MutableList<Int>, depth: Int): Boolean {
         val v = route.last()
         if (v == level.exit) return depth == level.size
-        if (!exitStillReachable(level, visited, v)) return false
+        if (!stillPossible(level, visited, v)) return false
         for (u in level.neighbors[v]) if (!visited[u]) {
             visited[u] = true
             route += u
@@ -74,8 +75,17 @@ object Solver {
         return false
     }
 
-    /** Pruning: every unvisited tile must still be connected to the current tile. */
-    private fun exitStillReachable(level: Level, visited: BooleanArray, from: Int): Boolean {
+    /**
+     * Pruning, standing on tile [from]:
+     *  - every unvisited tile must still be connected to [from];
+     *  - no unvisited tile other than the exit may be a dead end (one way in, no way out).
+     */
+    private fun stillPossible(level: Level, visited: BooleanArray, from: Int): Boolean {
+        for (u in 0 until level.size) {
+            if (visited[u] || u == level.exit) continue
+            val open = level.neighbors[u].count { !visited[it] || it == from }
+            if (open <= 1) return false
+        }
         val seen = BooleanArray(level.size)
         val stack = ArrayDeque<Int>()
         stack += from

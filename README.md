@@ -52,7 +52,27 @@ The hint asks the solver for a route from where you stand. If none exists, it te
 | 6 | Pillar | Walking around a gap | 15 | 1 |
 | 7 | Courtyard | Starting mid-room, planning from the exit | 19 | 1 |
 | 8 | Doorstep | Exit next to the start, inside a room | 24 | 2 |
-| 9 | Bridge | Clearing one side before crossing (preview of levels 8–12) | 22 | 2 |
+| 9 | Bridge | Clearing one side before crossing | 22 | 2 |
+| 10 | Two rooms | Clear the first room completely before you cross. | 13 | 1 |
+| 11 | Hook | A bridge is one-way. Leave nothing behind it. | 15 | 1 |
+| 12 | Three rooms | Cross each bridge only once the room behind you is empty. | 16 | 1 |
+| 13 | Offset | The bridge is off-centre. Sweep toward it. | 18 | 2 |
+| 14 | Corner rooms | Two rooms, one long hallway between them. | 18 | 2 |
+| 15 | Chain | Three rooms in a row. Plan where you enter each one. | 18 | 1 |
+| 16 | Twin halls | The exit is close, across the bridge. Come back for it last. | 25 | 1 |
+| 17 | Ring | A loop has two ways round. Pick one and commit. | 14 | 1 |
+| 18 | Figure eight | Two loops share a middle. Cross it once. | 17 | 1 |
+| 19 | Loop and tail | Run the tail before the loop closes on you. | 17 | 1 |
+| 20 | Twin loops | Enter each loop where you can also leave it. | 19 | 1 |
+| 21 | Spiral | Follow the curl without cutting it short. | 22 | 1 |
+| 22 | Ladder | Every rung is a shortcut. Most of them are traps. | 21 | 1 |
+| 23 | Donut | The inside ring and the outside ring meet in one place. | 25 | 1 |
+| 24 | Gallery | Rooms within rooms. Think from the exit backward. | 25 | 1 |
+| 25 | Two halls | A wide crossing tempts you early. Wait. | 29 | 1 |
+| 26 | Lake | Walk the shore all the way around. | 29 | 1 |
+| 27 | Keep | Walls inside walls. Find the order of the rings. | 33 | 1 |
+| 28 | Long hall | Pillars make shortcuts everywhere. Take none of them early. | 34 | 1 |
+| 29 | Finale | Everything at once. Start from where you must finish. | 37 | 1 |
 
 Levels are text grids in `shared/src/commonMain/kotlin/com/lastfootstep/game/Levels.kt`:
 `#` tile, `S` start, `E` exit, `.` water.

@@ -23,7 +23,11 @@ class LevelsTest {
 
     @Test
     fun solutionCountsMatchTheDesign() {
-        val expected = listOf(1, 1, 1, 2, 1, 1, 1, 2, 2)
+        val expected = listOf(
+            1, 1, 1, 2, 1, 1, 1, 2, 2,
+            1, 1, 1, 2, 2, 1, 1, 1, 1, 1,
+            1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        )
         assertEquals(expected, Levels.all.map { Solver.countSolutions(it) })
     }
 

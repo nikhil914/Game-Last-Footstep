@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -67,9 +66,12 @@ internal object Palette {
     val hint = Color(0xFFFFD166)
 }
 
-/** Solver results per level, computed once so the screen can show them. */
-private val verification: List<Pair<Boolean, Int>> by lazy {
-    Levels.all.map { Solver.parityOk(it) to Solver.countSolutions(it) }
+/** Solver results per level, computed when a level is first shown. */
+private val verification = mutableMapOf<Int, Pair<Boolean, Int>>()
+
+private fun verify(index: Int): Pair<Boolean, Int> = verification.getOrPut(index) {
+    val level = Levels.all[index]
+    Solver.parityOk(level) to Solver.countSolutions(level, limit = 100)
 }
 
 @Composable
@@ -155,7 +157,11 @@ private fun GameScreen() {
         ) {
             Header(levelIndex, level.name, level.lesson, onPrev = { goTo(levelIndex - 1) }, onNext = { goTo(levelIndex + 1) })
             Spacer(Modifier.height(8.dp))
-            LevelDots(levelIndex, cleared, onPick = ::goTo)
+            Text(
+                "Level ${levelIndex + 1} of ${Levels.all.size}, ${cleared.size} cleared",
+                color = Palette.muted,
+                fontSize = 14.sp,
+            )
 
             Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
                 Board(
@@ -177,7 +183,7 @@ private fun GameScreen() {
             Spacer(Modifier.height(10.dp))
             Controls(canUndo = game.path.size > 1, onUndo = ::undo, onRestart = ::restart, onHint = ::hint)
             Spacer(Modifier.height(8.dp))
-            val (parity, routes) = verification[levelIndex]
+            val (parity, routes) = remember(levelIndex) { verify(levelIndex) }
             Text(
                 "Solver: ${if (parity) "parity ok" else "parity fails"}, $routes winning route${if (routes == 1) "" else "s"}",
                 color = Palette.muted,
@@ -209,28 +215,6 @@ private fun Header(index: Int, name: String, lesson: String, onPrev: () -> Unit,
         }
     }
     Text(lesson, color = Palette.ink.copy(alpha = 0.85f), fontSize = 16.sp, textAlign = TextAlign.Center)
-}
-
-@Composable
-private fun LevelDots(current: Int, cleared: List<Int>, onPick: (Int) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Levels.all.indices.forEach { i ->
-            val done = i in cleared
-            Box(
-                Modifier
-                    .size(if (i == current) 14.dp else 10.dp)
-                    .background(
-                        when {
-                            i == current -> Palette.ink
-                            done -> Palette.stone
-                            else -> Palette.muted.copy(alpha = 0.35f)
-                        },
-                        CircleShape,
-                    )
-                    .focusable(false),
-            )
-        }
-    }
 }
 
 @Composable

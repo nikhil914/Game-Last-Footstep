@@ -81,5 +81,212 @@ object Levels {
                 "....###",
             ),
         ),
+        Level(
+            10, "Two rooms", "Clear the first room completely before you cross.",
+            listOf(
+                "###",
+                "S##",
+                ".#.",
+                "##E",
+                "###",
+            ),
+        ),
+        Level(
+            11, "Hook", "A bridge is one-way. Leave nothing behind it.",
+            listOf(
+                "###...",
+                "S##...",
+                ".#....",
+                ".####.",
+                "...##.",
+                "...#E.",
+            ),
+        ),
+        Level(
+            12, "Three rooms", "Cross each bridge only once the room behind you is empty.",
+            listOf(
+                "#S..##",
+                "##..#E",
+                ".####.",
+                "..##..",
+                "..##..",
+            ),
+        ),
+        Level(
+            13, "Offset", "The bridge is off-centre. Sweep toward it.",
+            listOf(
+                "#S##..",
+                "####..",
+                "...#..",
+                "...###",
+                "...###",
+                "...##E",
+            ),
+        ),
+        Level(
+            14, "Corner rooms", "Two rooms, one long hallway between them.",
+            listOf(
+                "S##....",
+                "###....",
+                "###....",
+                "..#....",
+                "..#####",
+                "....##E",
+            ),
+        ),
+        Level(
+            15, "Chain", "Three rooms in a row. Plan where you enter each one.",
+            listOf(
+                "#S.....",
+                "######.",
+                "##..##.",
+                "....###",
+                "....##E",
+            ),
+        ),
+        Level(
+            16, "Twin halls", "The exit is close, across the bridge. Come back for it last.",
+            listOf(
+                "###.###",
+                "##S.E##",
+                "#######",
+                "###.###",
+            ),
+        ),
+        Level(
+            17, "Ring", "A loop has two ways round. Pick one and commit.",
+            listOf(
+                "SE###",
+                "#...#",
+                "#...#",
+                "#####",
+            ),
+        ),
+        Level(
+            18, "Figure eight", "Two loops share a middle. Cross it once.",
+            listOf(
+                "##S.E##",
+                "#.###.#",
+                "###.###",
+            ),
+        ),
+        Level(
+            19, "Loop and tail", "Run the tail before the loop closes on you.",
+            listOf(
+                "####..",
+                "#..S..",
+                "####E#",
+                "...#.#",
+                "...###",
+            ),
+        ),
+        Level(
+            20, "Twin loops", "Enter each loop where you can also leave it.",
+            listOf(
+                "####.",
+                "#..#S",
+                "#..##",
+                "#####",
+                "..#..",
+                "..##E",
+            ),
+        ),
+        Level(
+            21, "Spiral", "Follow the curl without cutting it short.",
+            listOf(
+                "######",
+                "#....#",
+                "#.S#.#",
+                "#..#.#",
+                "####.#",
+                "....E#",
+            ),
+        ),
+        Level(
+            22, "Ladder", "Every rung is a shortcut. Most of them are traps.",
+            listOf(
+                "####",
+                "#..S",
+                "####",
+                "...#",
+                "##E#",
+                "#..#",
+                "####",
+            ),
+        ),
+        Level(
+            23, "Donut", "The inside ring and the outside ring meet in one place.",
+            listOf(
+                "#S####",
+                "#.#..#",
+                "#.#E.#",
+                "#.##.#",
+                "#....#",
+                "######",
+            ),
+        ),
+        Level(
+            24, "Gallery", "Rooms within rooms. Think from the exit backward.",
+            listOf(
+                "#######",
+                "#.....#",
+                "#.###.#",
+                "#.S.#.#",
+                "###E###",
+            ),
+        ),
+        Level(
+            25, "Two halls", "A wide crossing tempts you early. Wait.",
+            listOf(
+                "####.###",
+                "####.##S",
+                "E#######",
+                "####.###",
+            ),
+        ),
+        Level(
+            26, "Lake", "Walk the shore all the way around.",
+            listOf(
+                ".###S#E",
+                "##...##",
+                "#.....#",
+                "##...##",
+                "#######",
+                "###.###",
+            ),
+        ),
+        Level(
+            27, "Keep", "Walls inside walls. Find the order of the rings.",
+            listOf(
+                "#S#####",
+                "#.#...#",
+                "#.#E#.#",
+                "#.#.#.#",
+                "#.###.#",
+                "#.....#",
+                "#######",
+            ),
+        ),
+        Level(
+            28, "Long hall", "Pillars make shortcuts everywhere. Take none of them early.",
+            listOf(
+                "########",
+                "#..##..#",
+                "S######E",
+                "##.##.##",
+                "########",
+            ),
+        ),
+        Level(
+            29, "Finale", "Everything at once. Start from where you must finish.",
+            listOf(
+                "########",
+                "#...##.#",
+                "#.S....#",
+                "#####E##",
+                "##.##.##",
+                "########",
+            ),
+        ),
     )
 }
