@@ -94,9 +94,63 @@ The hint asks the solver for a route from where you stand. If none exists, it te
 | 48 | Far corners | Start and exit share a row. Everything else lies between. | 52 | 1 |
 | 49 | Tide pools | The biggest search yet. Trust the backward plan. | 52 | 1 |
 | 50 | Last footstep | Leave nothing behind. | 56 | 1 |
+| 51 | Blanket | Find the tiles with only two ways in. They decide the route. | 56 | 1 |
+| 52 | Basket | Corners first, open floor later. | 56 | 1 |
+| 53 | Lemonade | Plan the last ten steps from the exit. | 56 | 1 |
+| 54 | Sandwich | A hole beside a wall makes a forced turn. | 56 | 1 |
+| 55 | Ants | Sweep in rows until a gap breaks the pattern. | 56 | 1 |
+| 56 | Shade tree | Save the exit's neighbours for the very end. | 56 | 1 |
+| 57 | Kite | If a tile has one way left, go there now. | 57 | 1 |
+| 58 | Pond | Edges are easy to strand. Run them early. | 57 | 1 |
+| 59 | Hamper | Big floors forgive nothing late. Think early. | 57 | 1 |
+| 60 | Sunset | One route only. Trust it. | 57 | 1 |
+| 61 | Lanterns | Find the tiles with only two ways in. They decide the route. | 57 | 1 |
+| 62 | Skewers | Corners first, open floor later. | 57 | 1 |
+| 63 | Noodle stall | Plan the last ten steps from the exit. | 57 | 1 |
+| 64 | Dumplings | A hole beside a wall makes a forced turn. | 57 | 1 |
+| 65 | Crowd | Sweep in rows until a gap breaks the pattern. | 57 | 1 |
+| 66 | Neon | Save the exit's neighbours for the very end. | 57 | 1 |
+| 67 | Back alley | If a tile has one way left, go there now. | 57 | 1 |
+| 68 | Bao | Edges are easy to strand. Run them early. | 58 | 1 |
+| 69 | Tea cart | Big floors forgive nothing late. Think early. | 58 | 1 |
+| 70 | Last stall | One route only. Trust it. | 58 | 1 |
+| 71 | Doilies | Find the tiles with only two ways in. They decide the route. | 58 | 1 |
+| 72 | Scones | Corners first, open floor later. | 58 | 1 |
+| 73 | Teacups | Plan the last ten steps from the exit. | 58 | 1 |
+| 74 | Sugar tongs | A hole beside a wall makes a forced turn. | 58 | 1 |
+| 75 | Cake stand | Sweep in rows until a gap breaks the pattern. | 58 | 1 |
+| 76 | Clotted cream | Save the exit's neighbours for the very end. | 58 | 1 |
+| 77 | Jam jar | If a tile has one way left, go there now. | 58 | 1 |
+| 78 | Tea leaves | Edges are easy to strand. Run them early. | 58 | 1 |
+| 79 | Saucers | Big floors forgive nothing late. Think early. | 59 | 1 |
+| 80 | High tea | One route only. Trust it. | 59 | 1 |
+| 81 | Wheat | Find the tiles with only two ways in. They decide the route. | 59 | 1 |
+| 82 | Barn | Corners first, open floor later. | 59 | 1 |
+| 83 | Pumpkins | Plan the last ten steps from the exit. | 59 | 1 |
+| 84 | Orchard rows | A hole beside a wall makes a forced turn. | 59 | 1 |
+| 85 | Hay bales | Sweep in rows until a gap breaks the pattern. | 59 | 1 |
+| 86 | Cornfield | Save the exit's neighbours for the very end. | 59 | 1 |
+| 87 | Grain store | If a tile has one way left, go there now. | 60 | 1 |
+| 88 | Mill | Edges are easy to strand. Run them early. | 62 | 1 |
+| 89 | Cider press | Big floors forgive nothing late. Think early. | 62 | 1 |
+| 90 | Harvest moon | One route only. Trust it. | 63 | 1 |
+| 91 | Long table | Find the tiles with only two ways in. They decide the route. | 63 | 1 |
+| 92 | Candelabra | Corners first, open floor later. | 63 | 1 |
+| 93 | Silverware | Plan the last ten steps from the exit. | 64 | 1 |
+| 94 | Toast | A hole beside a wall makes a forced turn. | 65 | 1 |
+| 95 | Second course | Sweep in rows until a gap breaks the pattern. | 65 | 1 |
+| 96 | Cheese board | Save the exit's neighbours for the very end. | 66 | 1 |
+| 97 | Carving | If a tile has one way left, go there now. | 66 | 1 |
+| 98 | Grand dessert | Edges are easy to strand. Run them early. | 66 | 1 |
+| 99 | Encore | Big floors forgive nothing late. Think early. | 68 | 1 |
+| 100 | Clean plate | One route only. Trust it. | 70 | 1 |
 
 Levels are text grids in `shared/src/commonMain/kotlin/com/lastfootstep/game/Levels.kt`:
 `#` tile, `S` start, `E` exit, `.` water.
+
+## Specials
+
+Ten picture-shaped plates (key, heart, teapot and more) live in `shared/src/commonMain/kotlin/com/lastfootstep/game/Specials.kt` and open from the Specials card on the map. Same rule, same solver checks; `SpecialsTest` pins their route counts.
 
 ## Solver
 

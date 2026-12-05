@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.lastfootstep.game.Levels
+import com.lastfootstep.game.Specials
 import com.lastfootstep.game.Unlocks
 
 /**
@@ -15,6 +16,9 @@ import com.lastfootstep.game.Unlocks
 class Progress private constructor() {
     /** Best stars per level, 0 = not cleared. */
     val stars = mutableStateListOf<Int>()
+
+    /** Best stars per special plate (see [com.lastfootstep.game.Specials]). */
+    val specialStars = mutableStateListOf<Int>()
     var wallet by mutableIntStateOf(START_HINTS)
     var lastLevel by mutableIntStateOf(0)
     val tips = mutableStateListOf<String>()
@@ -73,6 +77,7 @@ class Progress private constructor() {
 
     fun resetAll() {
         for (i in stars.indices) stars[i] = 0
+        for (i in specialStars.indices) specialStars[i] = 0
         wallet = START_HINTS
         lastLevel = 0
         tips.clear()
@@ -95,6 +100,7 @@ class Progress private constructor() {
         )
         storePut("lf.daily", "$dailyLastDay,$dailyStreak,$dailyBest,$dailyFreezeWeek")
         storePut("lf.hat", hat.toString())
+        storePut("lf.specials", specialStars.joinToString(","))
     }
 
     companion object {
@@ -104,6 +110,8 @@ class Progress private constructor() {
         fun load(): Progress = Progress().apply {
             val saved = storeGet("lf.stars")?.split(",")?.map { it.toIntOrNull() ?: 0 } ?: emptyList()
             stars.addAll(List(Levels.all.size) { saved.getOrElse(it) { 0 }.coerceIn(0, 3) })
+            val savedSpecials = storeGet("lf.specials")?.split(",")?.map { it.toIntOrNull() ?: 0 } ?: emptyList()
+            specialStars.addAll(List(Specials.all.size) { savedSpecials.getOrElse(it) { 0 }.coerceIn(0, 3) })
             wallet = storeGet("lf.wallet")?.toIntOrNull() ?: START_HINTS
             lastLevel = (storeGet("lf.last")?.toIntOrNull() ?: 0).coerceIn(0, Levels.all.lastIndex)
             storeGet("lf.tips")?.split(",")?.filter { it.isNotBlank() }?.let { tips.addAll(it) }

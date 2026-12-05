@@ -20,6 +20,7 @@ import com.lastfootstep.data.Progress
 import com.lastfootstep.data.Sfx
 import com.lastfootstep.data.today
 import com.lastfootstep.game.Daily
+import com.lastfootstep.game.Specials
 import com.lastfootstep.game.Levels
 import com.lastfootstep.ui.theme.Ink
 
@@ -29,6 +30,8 @@ sealed interface Screen {
     data object DailyPlate : Screen
     data object Settings : Screen
     data object Pantry : Screen
+    data object SpecialsList : Screen
+    data class Special(val index: Int) : Screen
 }
 
 /** App navigation: a small back stack. Android's back button calls [back]. */
@@ -67,7 +70,7 @@ fun App() {
             AnimatedContent(
                 targetState = Nav.current,
                 transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(140)) },
-                contentKey = { it::class.simpleName + (if (it is Screen.Play) it.level else "") },
+                contentKey = { it::class.simpleName + (if (it is Screen.Play) it.level else if (it is Screen.Special) it.index else "") },
             ) { screen ->
                 when (screen) {
                     Screen.Map -> MapScreen(progress)
@@ -84,6 +87,14 @@ fun App() {
                     }
                     Screen.Settings -> SettingsScreen(progress)
                     Screen.Pantry -> PantryScreen(progress)
+                    Screen.SpecialsList -> SpecialsScreen(progress)
+                    is Screen.Special -> GameScreen(
+                        progress = progress,
+                        levelIndex = null,
+                        daily = null,
+                        special = screen.index,
+                        onNext = { if (screen.index < Specials.all.lastIndex) Nav.replace(Screen.Special(screen.index + 1)) else Nav.back() },
+                    )
                 }
             }
         }
