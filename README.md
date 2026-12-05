@@ -10,6 +10,7 @@ Prototype built with Kotlin Multiplatform and Compose Multiplatform: one shared 
 ## Play
 
 - **Android:** open the latest run of the **Build** workflow under the Actions tab and download the `last-footstep-debug-apk` artifact. Unzip it and install the APK on your phone (allow installs from unknown sources).
+- **Browser:** `./gradlew :shared:wasmJsBrowserDevelopmentRun` opens it in your browser. CI also uploads a ready-to-host build as the `last-footstep-web` artifact.
 - **Desktop (Windows, macOS, Linux):** `./gradlew :desktopApp:run` (on Windows: `gradlew.bat :desktopApp:run`). Quickest way to try it with a keyboard.
 - **Android Studio:** open the folder and run the `androidApp` configuration.
 - **iOS (needs a Mac with Xcode):**

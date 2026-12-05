@@ -14,6 +14,18 @@ kotlin {
 
     jvm("desktop")
 
+    // Browser build for quick testing: ./gradlew :shared:wasmJsBrowserDevelopmentRun
+    @OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
+    wasmJs {
+        outputModuleName.set("lastfootstep")
+        browser {
+            commonWebpackConfig {
+                outputFileName = "lastfootstep.js"
+            }
+        }
+        binaries.executable()
+    }
+
     listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
         target.binaries.framework {
             baseName = "Shared"
