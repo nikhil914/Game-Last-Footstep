@@ -612,7 +612,7 @@ private fun HelpOverlay(onClose: () -> Unit) {
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("How to play", color = Ink.ink, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-                SmallIconButton(Icon.Close, "Close", onClose)
+                SmallIconButton(Icon.Close, "Close", onClick = onClose)
             }
             HelpRow(Food.Apple, "Eat every plate", "Walk to a plate next to you (up, down, left or right) and Nom eats it.")
             HelpRow(Food.Cookie, "Plates fall behind you", "The plate you leave drops off the table. There's no way back.")

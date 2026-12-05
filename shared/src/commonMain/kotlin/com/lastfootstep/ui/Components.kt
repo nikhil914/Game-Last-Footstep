@@ -176,7 +176,7 @@ fun RoundButton(
 }
 
 @Composable
-fun SmallIconButton(icon: Icon, label: String, onClick: () -> Unit, tint: Color = Ink.ink) {
+fun SmallIconButton(icon: Icon, label: String, tint: Color = Ink.ink, onClick: () -> Unit) {
     Box(
         Modifier
             .size(48.dp)
@@ -278,14 +278,14 @@ fun SpeechBubble(text: String, modifier: Modifier = Modifier, onClose: (() -> Un
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(text, color = Ink.ink, fontSize = 16.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Start, modifier = Modifier.weight(1f, fill = false))
-        if (onClose != null) SmallIconButton(Icon.Close, "Hide tip", onClose, Ink.muted)
+        if (onClose != null) SmallIconButton(Icon.Close, "Hide tip", Ink.muted, onClose)
     }
 }
 
 @Composable
 fun ScreenHeader(title: String, onBack: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        SmallIconButton(Icon.Back, "Back", onBack)
+        SmallIconButton(Icon.Back, "Back", onClick = onBack)
         Text(title, color = Ink.ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
     }
 }
