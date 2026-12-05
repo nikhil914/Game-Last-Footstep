@@ -56,7 +56,7 @@ object Daily {
                 else -> '#'
             }
         }
-        val rows = grid.map { String(it) }
+        val rows = grid.map { it.concatToString() }
             .dropWhile { r -> r.all { it == '.' } }
             .dropLastWhile { r -> r.all { it == '.' } }
         val left = rows.minOf { r -> r.indexOfFirst { it != '.' } }

@@ -37,7 +37,6 @@ actual fun soundLoad(id: String, wav: ByteArray) {
         sessionReady = true
         try {
             AVAudioSession.sharedInstance().setCategory(AVAudioSessionCategoryAmbient, null)
-            AVAudioSession.sharedInstance().setActive(true, null)
         } catch (_: Throwable) {
         }
     }
