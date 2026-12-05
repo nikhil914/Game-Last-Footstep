@@ -206,11 +206,11 @@ fun FoodBadge(food: Food, size: Dp, locked: Boolean = false, silhouette: Boolean
     Canvas(
         modifier
             .size(size)
-            .graphicsLayer(compositingStrategy = if (silhouette) CompositingStrategy.Offscreen else CompositingStrategy.Auto),
+            .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen),
     ) {
         val cell = this.size.minDimension
         val c = Offset(this.size.width / 2, this.size.height / 2)
-        if (locked) {
+        if (locked || silhouette) {
             // Greyed plate with the food as a silhouette: you can see what's coming, not taste it yet.
             drawPlate(c, cell, Color(0xFFD8CFC4), Color(0xFFEDE7DF))
             drawIntoCanvas { it.saveLayer(Rect(Offset.Zero, this.size), Paint()) }
@@ -220,9 +220,6 @@ fun FoodBadge(food: Food, size: Dp, locked: Boolean = false, silhouette: Boolean
         } else {
             drawPlate(c, cell, Ink.plateRim, Ink.plate)
             drawFood(food, c, cell * 0.62f)
-            if (silhouette) {
-                drawRect(Ink.locked, blendMode = BlendMode.SrcAtop)
-            }
         }
     }
 }
