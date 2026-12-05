@@ -30,6 +30,11 @@ class LevelsTest {
             1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
             1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
             1,
+            1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+            1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+            1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+            1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+            1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
         )
         assertEquals(expected, Levels.all.map { Solver.countSolutions(it) })
     }
@@ -99,5 +104,16 @@ class GameTest {
         // From (1,1) after S->(1,0)->(1,1): left column and right column are split; no route.
         val dead = Game(room).move(Dir.Right).move(Dir.Down)
         assertNull(dead.hint())
+    }
+}
+
+class SpecialsTest {
+    @Test
+    fun everySpecialIsSolvableWithFewRoutes() {
+        assertEquals(10, Specials.all.size)
+        assertEquals((1..Specials.all.size).toList(), Specials.all.map { it.number })
+        val counts = Specials.all.map { Solver.countSolutions(it) }
+        assertEquals(listOf(1, 1, 1, 1, 2, 1, 1, 1, 1, 1), counts)
+        for (level in Specials.all) assertTrue(Solver.parityOk(level), "Special ${level.number} fails parity")
     }
 }

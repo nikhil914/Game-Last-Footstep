@@ -68,10 +68,19 @@ object Worlds {
         World(3, "Sweet shop", 24..28, Color(0xFFFBE1EC), Color(0xFFF2A7C3), Pattern.Stripes, Color(0xFFB83A72), Food.Sundae, "Big rooms, tempting shortcuts"),
         World(4, "Street food", 29..38, Color(0xFFFBE3DA), Color(0xFFEFA48F), Pattern.Gingham, Color(0xFFB8402B), Food.Churro, "Open floors: plan from the exit"),
         World(5, "Grand feast", 39..49, Color(0xFFDCE3F5), Color(0xFFA8B7E2), Pattern.Dots, Color(0xFF34509A), Food.BirthdayCake, "Every plate, every time"),
+        // Levels 51-100 reuse the level foods and world desserts in order.
+        World(6, "Picnic", 50..59, Color(0xFFE3F1DC), Color(0xFFA9D39A), Pattern.Gingham, Color(0xFF3F7F2E), Food.ApplePie, "Wide blankets, few gaps"),
+        World(7, "Night market", 60..69, Color(0xFFE6E0F3), Color(0xFFB7A8DE), Pattern.Dots, Color(0xFF5A3F9A), Food.CreamPuff, "Stalls in every corner"),
+        World(8, "Tea room", 70..79, Color(0xFFF7EADB), Color(0xFFE2C29E), Pattern.Stripes, Color(0xFF8A5A2B), Food.CarrotCake, "Big tables, one way round"),
+        World(9, "Harvest", 80..89, Color(0xFFFBEBD3), Color(0xFFF0C27F), Pattern.Gingham, Color(0xFFA5611A), Food.Sundae, "The longest walks yet"),
+        World(10, "Banquet", 90..99, Color(0xFFFBE0DC), Color(0xFFEFA9A0), Pattern.Stripes, Color(0xFFA83A2E), Food.BirthdayCake, "One route. Find it."),
     )
 
     fun of(levelIndex: Int): World = all.firstOrNull { levelIndex in it.levels } ?: all.last()
 
+    /** Theme for the special picture plates. */
+    val specials = World(12, "Specials", 0..0, Color(0xFFFFF3E0), Color(0xFFF7C98F), Pattern.Dots, Color(0xFFC2571A), Food.Sundae, "Picture plates")
+
     /** Theme for the daily puzzle. */
-    val daily = World(6, "Daily plate", 0..0, Color(0xFFFFF0D6), Color(0xFFF5C98A), Pattern.Gingham, Color(0xFFB8651B), Food.BirthdayCake, "A fresh table every day")
+    val daily = World(11, "Daily plate", 0..0, Color(0xFFFFF0D6), Color(0xFFF5C98A), Pattern.Gingham, Color(0xFFB8651B), Food.BirthdayCake, "A fresh table every day")
 }

@@ -122,6 +122,7 @@ fun MapScreen(progress: Progress) {
                 SmallIconButton(Icon.Settings, "Settings") { Nav.go(Screen.Settings) }
             }
             DailyCard(progress, todayNumber) { Nav.go(Screen.DailyPlate) }
+            SpecialsCard(progress)
             }
             LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                 items(items.size) { k ->
