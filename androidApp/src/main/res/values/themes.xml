@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.LastFootstep" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#FF13303B</item>
-        <item name="android:statusBarColor">#FF13303B</item>
-        <item name="android:navigationBarColor">#FF13303B</item>
+        <item name="android:windowBackground">#FFFFF6E9</item>
+        <item name="android:statusBarColor">#FFFFF6E9</item>
+        <item name="android:navigationBarColor">#FFFFF6E9</item>
     </style>
 </resources>

@@ -1,0 +1,130 @@
+package com.lastfootstep.data
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.lastfootstep.game.Levels
+import com.lastfootstep.game.Unlocks
+
+/**
+ * Everything the player keeps between sessions. Compose state, so screens update when it changes.
+ * Stored as a few plain strings (no serialization library needed).
+ */
+class Progress private constructor() {
+    /** Best stars per level, 0 = not cleared. */
+    val stars = mutableStateListOf<Int>()
+    var wallet by mutableIntStateOf(START_HINTS)
+    var lastLevel by mutableIntStateOf(0)
+    val tips = mutableStateListOf<String>()
+
+    // settings
+    var sound by mutableStateOf(true)
+    var haptics by mutableStateOf(true)
+    var reduceMotion by mutableStateOf(false)
+    var showMoves by mutableStateOf(false)
+    var strandWarning by mutableStateOf(false)
+    var highContrast by mutableStateOf(false)
+    var leftHanded by mutableStateOf(false)
+
+    // daily plate
+    var dailyLastDay by mutableIntStateOf(-1)
+    var dailyStreak by mutableIntStateOf(0)
+    var dailyBest by mutableIntStateOf(0)
+    var dailyFreezeWeek by mutableIntStateOf(-1)
+
+    // cosmetics
+    var hat by mutableIntStateOf(0)
+
+    val totalStars: Int get() = stars.sum()
+    val unlocked: List<Boolean> get() = Unlocks.unlocked(stars)
+    val firstLaunch: Boolean get() = stars.all { it == 0 } && "started" !in tips
+
+    fun seen(tip: String) = tip in tips
+
+    fun markSeen(tip: String) {
+        if (tip !in tips) {
+            tips += tip
+            save()
+        }
+    }
+
+    /** Records a clear; returns hints earned (first 3-star clear of a level gives one). */
+    fun recordClear(level: Int, earned: Int): Int {
+        val before = stars[level]
+        var bonus = 0
+        if (earned > before) stars[level] = earned
+        if (earned == 3 && before < 3) bonus++
+        wallet = (wallet + bonus).coerceAtMost(MAX_HINTS)
+        save()
+        return bonus
+    }
+
+    fun addHints(n: Int) {
+        wallet = (wallet + n).coerceIn(0, MAX_HINTS)
+        save()
+    }
+
+    fun edit(block: Progress.() -> Unit) {
+        block()
+        save()
+    }
+
+    fun resetAll() {
+        for (i in stars.indices) stars[i] = 0
+        wallet = START_HINTS
+        lastLevel = 0
+        tips.clear()
+        dailyLastDay = -1
+        dailyStreak = 0
+        dailyBest = 0
+        hat = 0
+        save()
+    }
+
+    fun save() {
+        storePut("lf.stars", stars.joinToString(","))
+        storePut("lf.wallet", wallet.toString())
+        storePut("lf.last", lastLevel.toString())
+        storePut("lf.tips", tips.joinToString(","))
+        storePut(
+            "lf.settings",
+            listOf(sound, haptics, reduceMotion, showMoves, strandWarning, highContrast, leftHanded)
+                .joinToString("") { if (it) "1" else "0" },
+        )
+        storePut("lf.daily", "$dailyLastDay,$dailyStreak,$dailyBest,$dailyFreezeWeek")
+        storePut("lf.hat", hat.toString())
+    }
+
+    companion object {
+        const val START_HINTS = 3
+        const val MAX_HINTS = 9
+
+        fun load(): Progress = Progress().apply {
+            val saved = storeGet("lf.stars")?.split(",")?.map { it.toIntOrNull() ?: 0 } ?: emptyList()
+            stars.addAll(List(Levels.all.size) { saved.getOrElse(it) { 0 }.coerceIn(0, 3) })
+            wallet = storeGet("lf.wallet")?.toIntOrNull() ?: START_HINTS
+            lastLevel = (storeGet("lf.last")?.toIntOrNull() ?: 0).coerceIn(0, Levels.all.lastIndex)
+            storeGet("lf.tips")?.split(",")?.filter { it.isNotBlank() }?.let { tips.addAll(it) }
+            storeGet("lf.settings")?.let { s ->
+                fun flag(i: Int, default: Boolean) = s.getOrNull(i)?.let { it == '1' } ?: default
+                sound = flag(0, true)
+                haptics = flag(1, true)
+                reduceMotion = flag(2, false)
+                showMoves = flag(3, false)
+                strandWarning = flag(4, false)
+                highContrast = flag(5, false)
+                leftHanded = flag(6, false)
+            }
+            storeGet("lf.daily")?.split(",")?.map { it.toIntOrNull() }?.let { d ->
+                dailyLastDay = d.getOrNull(0) ?: -1
+                dailyStreak = d.getOrNull(1) ?: 0
+                dailyBest = d.getOrNull(2) ?: 0
+                dailyFreezeWeek = d.getOrNull(3) ?: -1
+            }
+            hat = storeGet("lf.hat")?.toIntOrNull() ?: 0
+            Sfx.enabled = sound
+        }
+    }
+}
