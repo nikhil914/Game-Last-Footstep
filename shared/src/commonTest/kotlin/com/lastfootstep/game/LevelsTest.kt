@@ -27,6 +27,9 @@ class LevelsTest {
             1, 1, 1, 2, 1, 1, 1, 2, 2,
             1, 1, 1, 2, 2, 1, 1, 1, 1, 1,
             1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+            1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+            1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+            1,
         )
         assertEquals(expected, Levels.all.map { Solver.countSolutions(it) })
     }

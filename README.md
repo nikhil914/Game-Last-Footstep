@@ -73,6 +73,27 @@ The hint asks the solver for a route from where you stand. If none exists, it te
 | 27 | Keep | Walls inside walls. Find the order of the rings. | 33 | 1 |
 | 28 | Long hall | Pillars make shortcuts everywhere. Take none of them early. | 34 | 1 |
 | 29 | Finale | Everything at once. Start from where you must finish. | 37 | 1 |
+| 30 | Open floor | A big open floor. The exit sits in the middle of it. | 34 | 1 |
+| 31 | Tall room | Tall rooms reward sweeping across, not down. | 37 | 1 |
+| 32 | Broken wall | Every gap in the floor changes which sweeps work. | 38 | 1 |
+| 33 | Stepping out | Start on the edge, end in the corner pocket. | 39 | 1 |
+| 34 | Notch | A notch in the floor is a turn you must take. | 39 | 1 |
+| 35 | Cracked hall | The cracks split the room into lanes. | 42 | 1 |
+| 36 | Corner start | Start in a corner pocket. Keep a way back to the exit. | 43 | 1 |
+| 37 | Scattered stones | Holes make dead ends. Visit them on the way past. | 44 | 1 |
+| 38 | Low tide | The exit hides by the shore. Approach it last. | 44 | 1 |
+| 39 | Two pillars | Pass between the pillars only once. | 44 | 1 |
+| 40 | Neighbours | Start and exit almost touch. Go the long way. | 45 | 1 |
+| 41 | Fault line | The floor splits along a crack. Clear one side first. | 45 | 1 |
+| 42 | Narrows | Narrow necks between wide floors. | 48 | 1 |
+| 43 | Long way round | Start in a cut-off corner. The only way is the long way. | 49 | 1 |
+| 44 | Deep water | Holes cluster in the middle. Circle them. | 51 | 1 |
+| 45 | Islands | One route only. Plan from the exit. | 51 | 1 |
+| 46 | Crossroads | The exit is on the edge, the start deep inside. | 52 | 1 |
+| 47 | Drift | Holes drift across the floor. Follow the gaps. | 52 | 1 |
+| 48 | Far corners | Start and exit share a row. Everything else lies between. | 52 | 1 |
+| 49 | Tide pools | The biggest search yet. Trust the backward plan. | 52 | 1 |
+| 50 | Last footstep | Leave nothing behind. | 56 | 1 |
 
 Levels are text grids in `shared/src/commonMain/kotlin/com/lastfootstep/game/Levels.kt`:
 `#` tile, `S` start, `E` exit, `.` water.
