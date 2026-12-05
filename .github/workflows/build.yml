@@ -31,6 +31,8 @@ jobs:
   web:
     name: Web build (Wasm)
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -44,6 +46,15 @@ jobs:
         with:
           name: last-footstep-web
           path: shared/build/dist/wasmJs/productionExecutable/
+      - name: Publish web build to the web-dist branch
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          cd shared/build/dist/wasmJs/productionExecutable
+          git init -q -b web-dist
+          git add -A
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" \
+            commit -qm "Web build of ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" web-dist
 
   ios:
     name: iOS build (simulator)
