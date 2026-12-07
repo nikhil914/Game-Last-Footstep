@@ -13,3 +13,14 @@ expect fun soundPlay(id: String, volume: Float)
 
 /** Local calendar date as (year, month 1-12, day 1-31). */
 expect fun today(): Triple<Int, Int, Int>
+
+/**
+ * Optional actions the app shell provides (Play In-App Review, the system share sheet).
+ * Left null where the platform has none; callers fall back or do nothing.
+ */
+object PlatformHooks {
+    var requestReview: (() -> Unit)? = null
+
+    /** Opens a share sheet for [text]. Returns false if nothing could be shown. */
+    var shareText: ((String) -> Boolean)? = null
+}

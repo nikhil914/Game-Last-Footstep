@@ -3,6 +3,7 @@ package com.lastfootstep.data
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.lastfootstep.game.Levels
@@ -37,6 +38,12 @@ class Progress private constructor() {
     var dailyStreak by mutableIntStateOf(0)
     var dailyBest by mutableIntStateOf(0)
     var dailyFreezeWeek by mutableIntStateOf(-1)
+
+    /** Best stars per daily plate played, by day number (today's and the archive). */
+    val dailyStars = mutableStateMapOf<Int, Int>()
+
+    /** Next "More plates" level (0-based); everything before it is cleared. */
+    var endlessNext by mutableIntStateOf(0)
 
     // cosmetics
     var hat by mutableIntStateOf(0)
@@ -84,6 +91,8 @@ class Progress private constructor() {
         dailyLastDay = -1
         dailyStreak = 0
         dailyBest = 0
+        dailyStars.clear()
+        endlessNext = 0
         hat = 0
         save()
     }
@@ -101,6 +110,8 @@ class Progress private constructor() {
         storePut("lf.daily", "$dailyLastDay,$dailyStreak,$dailyBest,$dailyFreezeWeek")
         storePut("lf.hat", hat.toString())
         storePut("lf.specials", specialStars.joinToString(","))
+        storePut("lf.dailies", dailyStars.entries.joinToString(",") { "${it.key}:${it.value}" })
+        storePut("lf.endless", endlessNext.toString())
     }
 
     companion object {
@@ -131,6 +142,11 @@ class Progress private constructor() {
                 dailyBest = d.getOrNull(2) ?: 0
                 dailyFreezeWeek = d.getOrNull(3) ?: -1
             }
+            storeGet("lf.dailies")?.split(",")?.forEach { e ->
+                val (day, s) = e.split(":").map { it.toIntOrNull() }.let { it.getOrNull(0) to it.getOrNull(1) }
+                if (day != null && s != null) dailyStars[day] = s.coerceIn(1, 3)
+            }
+            endlessNext = (storeGet("lf.endless")?.toIntOrNull() ?: 0).coerceAtLeast(0)
             hat = storeGet("lf.hat")?.toIntOrNull() ?: 0
             Sfx.enabled = sound
         }

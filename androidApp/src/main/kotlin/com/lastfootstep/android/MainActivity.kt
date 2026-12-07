@@ -1,5 +1,6 @@
 package com.lastfootstep.android
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -7,6 +8,8 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import com.google.android.play.core.review.ReviewManagerFactory
+import com.lastfootstep.data.PlatformHooks
 import com.lastfootstep.data.initPlatform
 import com.lastfootstep.ui.App
 import com.lastfootstep.ui.Nav
@@ -24,6 +27,16 @@ class MainActivity : ComponentActivity() {
         // and the map asks before exiting. One always-on callback owns every back press, so it can't
         // fall through to the system the way a Compose BackHandler toggled by screen state could.
         Nav.exitApp = { finish() }
+        PlatformHooks.requestReview = {
+            val manager = ReviewManagerFactory.create(this)
+            manager.requestReviewFlow().addOnCompleteListener { task ->
+                if (task.isSuccessful && !isFinishing) manager.launchReviewFlow(this, task.result)
+            }
+        }
+        PlatformHooks.shareText = { text ->
+            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+            runCatching { startActivity(Intent.createChooser(send, null)) }.isSuccess
+        }
         onBackPressedDispatcher.addCallback(
             this,
             object : OnBackPressedCallback(true) {
@@ -35,6 +48,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         if (isFinishing) Nav.confirmExit = false
+        PlatformHooks.requestReview = null
+        PlatformHooks.shareText = null
         super.onDestroy()
     }
 }

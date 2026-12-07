@@ -40,6 +40,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -99,6 +100,42 @@ fun Modifier.tablecloth(world: World): Modifier = background(world.cloth).drawBe
             while (x < size.width) {
                 drawRect(world.pattern.copy(alpha = a), Offset(x, 0f), Size(step * 0.35f, size.height))
                 x += step
+            }
+        }
+        Pattern.Checks -> {
+            val cell = step / 2
+            var y = 0f
+            var row = 0
+            while (y < size.height) {
+                var x = if (row % 2 == 0) 0f else cell
+                while (x < size.width) {
+                    drawRect(world.pattern.copy(alpha = a), Offset(x, y), Size(cell, cell))
+                    x += step
+                }
+                y += cell
+                row++
+            }
+        }
+        Pattern.Diagonal -> {
+            val w = step * 0.3f
+            var x = -size.height
+            while (x < size.width) {
+                drawLine(world.pattern.copy(alpha = a), Offset(x, size.height), Offset(x + size.height, 0f), w)
+                x += step
+            }
+        }
+        Pattern.Scallops -> {
+            val r = step / 2
+            var y = r
+            var row = 0
+            while (y < size.height + r) {
+                var x = if (row % 2 == 0) 0f else r
+                while (x < size.width + r) {
+                    drawCircle(world.pattern.copy(alpha = a), r * 0.9f, Offset(x, y), style = Stroke(r * 0.18f))
+                    x += step
+                }
+                y += r
+                row++
             }
         }
     }

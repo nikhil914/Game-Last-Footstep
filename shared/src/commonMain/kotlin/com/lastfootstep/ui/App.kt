@@ -18,7 +18,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.lastfootstep.data.Progress
 import com.lastfootstep.data.Sfx
-import com.lastfootstep.data.today
 import com.lastfootstep.game.Daily
 import com.lastfootstep.game.Specials
 import com.lastfootstep.game.Levels
@@ -27,7 +26,10 @@ import com.lastfootstep.ui.theme.Ink
 sealed interface Screen {
     data object Map : Screen
     data class Play(val level: Int) : Screen
-    data object DailyPlate : Screen
+    /** A daily plate by day number: today's from the map, older ones from the archive. */
+    data class DailyPlate(val day: Int) : Screen
+    data object DailyArchive : Screen
+    data class Endless(val index: Int) : Screen
     data object Settings : Screen
     data object Pantry : Screen
     data object SpecialsList : Screen
@@ -95,7 +97,15 @@ fun App() {
             AnimatedContent(
                 targetState = Nav.current,
                 transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(140)) },
-                contentKey = { it::class.simpleName + (if (it is Screen.Play) it.level else if (it is Screen.Special) it.index else "") },
+                contentKey = {
+                    it::class.simpleName + when (it) {
+                        is Screen.Play -> it.level
+                        is Screen.Special -> it.index
+                        is Screen.DailyPlate -> it.day
+                        is Screen.Endless -> it.index
+                        else -> ""
+                    }
+                },
             ) { screen ->
                 when (screen) {
                     Screen.Map -> MapScreen(progress)
@@ -103,13 +113,14 @@ fun App() {
                         progress = progress,
                         levelIndex = screen.level,
                         daily = null,
-                        onNext = { if (screen.level < Levels.all.lastIndex) Nav.replace(Screen.Play(screen.level + 1)) else Nav.back() },
+                        onNext = { Nav.replace(if (screen.level < Levels.all.lastIndex) Screen.Play(screen.level + 1) else Screen.Endless(progress.endlessNext)) },
                     )
-                    Screen.DailyPlate -> {
-                        val (y, m, d) = remember { today() }
-                        val day = remember { Daily.dayNumber(y, m, d) }
-                        GameScreen(progress = progress, levelIndex = null, daily = DailyDate(day, y, m, d), onNext = { Nav.back() })
+                    is Screen.DailyPlate -> {
+                        val (y, m, d) = remember(screen.day) { Daily.date(screen.day) }
+                        GameScreen(progress = progress, levelIndex = null, daily = DailyDate(screen.day, y, m, d), onNext = { Nav.back() })
                     }
+                    Screen.DailyArchive -> DailyArchiveScreen(progress)
+                    is Screen.Endless -> EndlessScreen(progress, screen.index)
                     Screen.Settings -> SettingsScreen(progress)
                     Screen.Pantry -> PantryScreen(progress)
                     Screen.SpecialsList -> SpecialsScreen(progress)

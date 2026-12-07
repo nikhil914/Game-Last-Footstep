@@ -61,13 +61,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import androidx.compose.ui.unit.sp
+import com.lastfootstep.data.PlatformHooks
 import com.lastfootstep.data.Progress
 import com.lastfootstep.data.Sfx
+import com.lastfootstep.data.today
 import com.lastfootstep.game.Attempt
 import com.lastfootstep.game.Daily
 import com.lastfootstep.game.Specials
 import com.lastfootstep.game.Dir
 import com.lastfootstep.game.Game
+import com.lastfootstep.game.Level
 import com.lastfootstep.game.Levels
 import com.lastfootstep.game.Stars
 import com.lastfootstep.game.Status
@@ -82,23 +85,34 @@ import kotlinx.coroutines.delay
 
 data class DailyDate(val day: Int, val year: Int, val month: Int, val dayOfMonth: Int)
 
-private class WinResult(val stars: Int, val newFood: Boolean, val bonusHints: Int, val worldDone: Boolean, val streak: Int)
+private class WinResult(val stars: Int, val newFood: Boolean, val bonusHints: Int, val worldDone: Boolean, val streak: Int, val share: String? = null)
 
 @Composable
-fun GameScreen(progress: Progress, levelIndex: Int?, daily: DailyDate?, special: Int? = null, onNext: () -> Unit) {
-    val level = remember(levelIndex, daily, special) {
+fun GameScreen(
+    progress: Progress,
+    levelIndex: Int?,
+    daily: DailyDate?,
+    special: Int? = null,
+    endless: Int? = null,
+    endlessLevel: Level? = null,
+    onNext: () -> Unit,
+) {
+    val level = remember(levelIndex, daily, special, endlessLevel) {
         when {
+            endlessLevel != null -> endlessLevel
             daily != null -> Daily.level(daily.day)
             special != null -> Specials.all[special]
             else -> Levels.all[levelIndex ?: 0]
         }
     }
     val food = when {
+        endless != null -> Food.levelFoods[(endless * 17 + 11).mod(Food.levelFoods.size)]
         daily != null -> Food.levelFoods[daily.day.mod(Food.levelFoods.size)]
         special != null -> Food.levelFoods[(special * 5 + 2).mod(Food.levelFoods.size)]
         else -> Food.forLevel(levelIndex ?: 0)
     }
     val world = when {
+        endless != null -> Worlds.all[Worlds.all.size - 5 + (endless / 10) % 5]
         daily != null -> Worlds.daily
         special != null -> Worlds.specials
         else -> Worlds.of(levelIndex ?: 0)
@@ -115,6 +129,7 @@ fun GameScreen(progress: Progress, levelIndex: Int?, daily: DailyDate?, special:
     var result by remember(level) { mutableStateOf<WinResult?>(null) }
     var showHelp by remember { mutableStateOf(false) }
     var confirmLeave by remember(level) { mutableStateOf(false) }
+    var askReview by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
     val focus = remember { FocusRequester() }
 
@@ -129,7 +144,10 @@ fun GameScreen(progress: Progress, levelIndex: Int?, daily: DailyDate?, special:
     fun onWin(g: Game) {
         val stars = Stars.of(level, attempt)
         if (daily != null) {
-            val first = progress.dailyLastDay != daily.day
+            val isToday = daily.day == today().let { (y, m, d) -> Daily.dayNumber(y, m, d) }
+            val before = progress.dailyStars[daily.day] ?: 0
+            if (stars > before) progress.edit { dailyStars[daily.day] = stars }
+            val first = isToday && progress.dailyLastDay != daily.day
             if (first) {
                 progress.edit {
                     val week = daily.day / 7
@@ -146,7 +164,15 @@ fun GameScreen(progress: Progress, levelIndex: Int?, daily: DailyDate?, special:
                 }
                 progress.addHints(1)
             }
-            result = WinResult(stars, false, if (first) 1 else 0, false, progress.dailyStreak)
+            val streak = if (isToday) progress.dailyStreak else 0
+            val share = Daily.shareText(level, daily.day, stars, attempt, if (isToday) streak else null)
+            result = WinResult(stars, false, if (first) 1 else 0, false, streak, share)
+            return
+        }
+        if (endless != null) {
+            if (endless + 1 > progress.endlessNext) progress.edit { endlessNext = endless + 1 }
+            result = WinResult(stars, false, 0, false, 0)
+            askReview = shouldAskReview(progress, stars)
             return
         }
         if (special != null) {
@@ -166,6 +192,7 @@ fun GameScreen(progress: Progress, levelIndex: Int?, daily: DailyDate?, special:
             bonus += 2
         }
         result = WinResult(stars, newFood, bonus, worldDone, 0)
+        askReview = shouldAskReview(progress, stars)
     }
 
     fun commit(next: Game, undo: Boolean = false) {
@@ -416,11 +443,13 @@ fun GameScreen(progress: Progress, levelIndex: Int?, daily: DailyDate?, special:
                 )
             }
             val title = when {
-                daily != null -> "Daily plate"
-                special != null -> level.name
+                daily != null -> "Daily #${Daily.number(daily.day)}"
+                special != null || endless != null -> level.name
                 else -> "${(levelIndex ?: 0) + 1} · ${level.name}"
             }
-            val chip = if (special != null) {
+            val chip = if (endless != null) {
+                "More plates · ${world.name}"
+            } else if (special != null) {
                 "Specials · ${special + 1}/${Specials.all.size}"
             } else if (daily != null) {
                 "${daily.year}-${daily.month.toString().padStart(2, '0')}-${daily.dayOfMonth.toString().padStart(2, '0')}"
@@ -511,7 +540,7 @@ fun GameScreen(progress: Progress, levelIndex: Int?, daily: DailyDate?, special:
         Sheet(visible = result != null || lost) {
             val r = result
             if (r != null) {
-                WinSheet(r, food, daily, levelIndex, special, onNext = onNext, onReplay = {
+                WinSheet(r, food, daily, levelIndex, special, endless != null, onNext = onNext, onReplay = {
                     result = null
                     attempt = Attempt()
                     game = Game(level)
@@ -548,6 +577,15 @@ fun GameScreen(progress: Progress, levelIndex: Int?, daily: DailyDate?, special:
         }
     }
 
+    LaunchedEffect(askReview) {
+        if (askReview) {
+            // Let the stars land first, then ask once at a happy moment.
+            delay(2200)
+            progress.markSeen("review")
+            PlatformHooks.requestReview?.invoke()
+        }
+    }
+
     LaunchedEffect(levelIndex) {
         if (levelIndex == 4) {
             delay(4000)
@@ -555,6 +593,10 @@ fun GameScreen(progress: Progress, levelIndex: Int?, daily: DailyDate?, special:
         }
     }
 }
+
+/** The store rating prompt shows once ever: after a 2+ star win, once 10 levels are cleared. */
+private fun shouldAskReview(progress: Progress, stars: Int): Boolean =
+    PlatformHooks.requestReview != null && !progress.seen("review") && stars >= 2 && progress.stars.count { it > 0 } >= 10
 
 @Composable
 private fun BellyMeter(fraction: Float, color: Color, modifier: Modifier = Modifier) {
@@ -597,7 +639,7 @@ private fun Sheet(visible: Boolean, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun WinSheet(r: WinResult, food: Food, daily: DailyDate?, levelIndex: Int?, special: Int?, onNext: () -> Unit, onReplay: () -> Unit, onMap: () -> Unit) {
+private fun WinSheet(r: WinResult, food: Food, daily: DailyDate?, levelIndex: Int?, special: Int?, endless: Boolean, onNext: () -> Unit, onReplay: () -> Unit, onMap: () -> Unit) {
     @Suppress("DEPRECATION")
     val clipboard = LocalClipboardManager.current
     var copied by remember { mutableStateOf(false) }
@@ -631,7 +673,9 @@ private fun WinSheet(r: WinResult, food: Food, daily: DailyDate?, levelIndex: In
                 FoodBadge(food, 52.dp)
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    if (daily != null) {
+                    if (daily != null && r.streak == 0) {
+                        Text("Daily #${Daily.number(daily.day)} cleared", color = Ink.ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    } else if (daily != null) {
                         Text("Daily streak: ${r.streak}", color = Ink.ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     } else if (r.newFood) {
                         Text("Added to your pantry: ${food.label}", color = Ink.ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
@@ -644,15 +688,29 @@ private fun WinSheet(r: WinResult, food: Food, daily: DailyDate?, levelIndex: In
         Spacer(Modifier.height(16.dp))
         if (daily != null) {
             PillButton(if (copied) "Copied!" else "Share result", {
-                val stars = "★".repeat(r.stars) + "☆".repeat(3 - r.stars)
-                clipboard.setText(AnnotatedString("Last Footstep · Daily plate ${daily.year}-${daily.month}-${daily.dayOfMonth} · $stars · streak ${r.streak}"))
-                copied = true
+                val text = r.share ?: return@PillButton
+                if (PlatformHooks.shareText?.invoke(text) != true) {
+                    clipboard.setText(AnnotatedString(text))
+                    copied = true
+                }
             }, Modifier.fillMaxWidth(), icon = Icon.Share)
+            Spacer(Modifier.height(10.dp))
+            PillButton("Past dailies", { Nav.replace(Screen.DailyArchive) }, Modifier.fillMaxWidth(), primary = false, icon = Icon.Calendar)
             Spacer(Modifier.height(10.dp))
             PillButton("Back to map", onMap, Modifier.fillMaxWidth(), primary = false)
         } else {
-            val last = if (special != null) special == Specials.all.lastIndex else levelIndex == Levels.all.lastIndex
-            PillButton(if (last) "Back to map" else "Next level", if (last) onMap else onNext, Modifier.fillMaxWidth(), icon = if (last) null else Icon.Play)
+            val last = when {
+                endless -> false
+                special != null -> special == Specials.all.lastIndex
+                else -> false
+            }
+            val label = when {
+                last -> "Back to map"
+                endless -> "Next plate"
+                levelIndex == Levels.all.lastIndex -> "More plates"
+                else -> "Next level"
+            }
+            PillButton(label, if (last) onMap else onNext, Modifier.fillMaxWidth(), icon = if (last) null else Icon.Play)
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                 PillButton("Replay", onReplay, Modifier.weight(1f), primary = false)

@@ -4,17 +4,21 @@ Paste these into Play Console > Grow users > Store presence > Main store listing
 
 ## App name (max 30)
 
-Last Footstep
+Last Footstep: Path Puzzle
+
+(26 chars. Brand plus the genre keyword people search for. "Last Footstep: Food Path Puzzle" is 31, one over the limit. The launcher label on the phone stays "Last Footstep".)
 
 ## Short description (max 80)
 
-Eat every plate and finish on dessert. The path vanishes behind you.
+No ads. No lives. No timers. Eat every plate and finish on dessert.
 
 ## Full description (max 4000)
 
+No ads. No lives. No timers.
+
 Every plate you step off disappears. Can you clear the whole table and still finish on dessert?
 
-Last Footstep is a calm, bite-sized logic puzzle. Guide Nom, a hungry little dumpling, across a table of plates. Each step eats a plate, and there is no going back. Visit every plate and end on the dessert cloche to win. Reach dessert with food left over and it doesn't count.
+Last Footstep is a calm, bite-sized food path puzzle. Guide Nom, a hungry little dumpling, across a table of plates. Each step eats a plate, and there is no going back. Visit every plate and end on the dessert cloche to win. Reach dessert with food left over and it doesn't count.
 
 It sounds simple. It isn't. You're not looking for the shortest route. You're looking for the route that leaves nothing behind.
 
@@ -26,7 +30,9 @@ HOW TO PLAY
 WHAT'S INSIDE
 - 100 handmade levels across 6 food worlds, from a gentle orchard to a grand feast.
 - 10 Specials: picture-shaped plates like a key, a heart and a soup bowl.
-- A new Daily plate every day.
+- A new Daily plate every day, the same for everyone. Share your result without spoiling the route.
+- Missed a day? Play any past Daily from the archive. Keep a daily streak going.
+- Finished level 100? More plates: fresh generated tables that never run out.
 - Undo, restart and hints when you're stuck.
 - Earn stars to unlock hats for Nom.
 - Every level has a solution. Many have exactly one.
@@ -38,6 +44,12 @@ PLAY YOUR WAY
 - Settings for reduced motion, high contrast and left-handed layout.
 
 Plan backward from dessert, spot the narrow bridges, and don't strand a lonely plate. Then take your last footstep.
+
+## Screenshot 1 caption
+
+No ads. No lives. No timers.
+
+(graphics/screenshot-1-play.png carries this caption at the top. Keep it first in the console.)
 
 ## Category and tags
 
