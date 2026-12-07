@@ -13,6 +13,11 @@ on:
       - "docs/**"
       - "**/*.md"
   workflow_dispatch:
+    inputs:
+      play_upload:
+        description: "Also upload this build's AAB to Play internal testing"
+        type: boolean
+        default: false
 
 jobs:
   android:
@@ -21,6 +26,9 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: write
+      id-token: write # Workload Identity Federation sign-in to Google Cloud for the Play upload
+    env:
+      HAS_PLAY_ACCESS: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER != '' && vars.PLAY_SERVICE_ACCOUNT != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -43,6 +51,7 @@ jobs:
           if [ -n "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" ]; then
             echo "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/release.jks"
             export RELEASE_KEYSTORE_PATH="$RUNNER_TEMP/release.jks"
+            echo "SIGNED_WITH_RELEASE_KEY=true" >> "$GITHUB_ENV"
             echo "Signing with the release key"
           else
             echo "::warning::No release signing secrets: release APK is signed with the debug key"
@@ -66,6 +75,18 @@ jobs:
         with:
           name: last-footstep-release-aab
           path: last-footstep-*.aab
+      # Play only gets a build the first time a version is released, so pushes that keep the
+      # same versionName refresh the GitHub release without trying to reuse a versionCode.
+      - name: Is this a new release
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "v$VERSION is already released, Play upload skipped (bump versionName and versionCode to ship again)"
+          else
+            echo "NEW_RELEASE=true" >> "$GITHUB_ENV"
+          fi
       # Every push to main refreshes the release for the current versionName (creating tag vX.Y.Z if needed).
       - name: Publish GitHub Release
         if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
@@ -79,6 +100,26 @@ jobs:
             last-footstep-v${{ env.VERSION }}.aab
           overwrite_files: true
           generate_release_notes: true
+      # Sends the AAB to the Play internal testing track when a new version is released (or on a
+      # manual run with play_upload ticked). Needs the GCP_WORKLOAD_IDENTITY_PROVIDER and
+      # PLAY_SERVICE_ACCOUNT repository variables; no key is stored. Setup: docs/play-store/RELEASING.md
+      - name: Sign in to Google Cloud
+        id: gcp
+        if: env.HAS_PLAY_ACCESS == 'true' && env.SIGNED_WITH_RELEASE_KEY == 'true' && (env.NEW_RELEASE == 'true' || inputs.play_upload)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.PLAY_SERVICE_ACCOUNT }}
+      - name: Upload to Play internal testing
+        if: steps.gcp.outcome == 'success'
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJson: ${{ steps.gcp.outputs.credentials_file_path }}
+          packageName: com.lastfootstep
+          releaseFiles: last-footstep-v${{ env.VERSION }}.aab
+          track: internal
+          status: ${{ vars.PLAY_RELEASE_STATUS || 'completed' }}
+          releaseName: ${{ env.VERSION }}
 
   web:
     name: Web build (Wasm)
