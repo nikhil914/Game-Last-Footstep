@@ -21,8 +21,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         initPlatform(this)
         setContent {
-            // Back goes to the map first, then leaves the app.
-            BackHandler(enabled = Nav.canGoBack) { Nav.back() }
+            // Back goes to the map first (a level asks before leaving), then leaves the app.
+            BackHandler(enabled = Nav.canGoBack) { Nav.systemBack() }
             App()
         }
     }
