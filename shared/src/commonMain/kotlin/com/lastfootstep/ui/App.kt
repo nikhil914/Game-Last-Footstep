@@ -52,6 +52,16 @@ object Nav {
     fun back() {
         if (stack.size > 1) stack = stack.dropLast(1)
     }
+
+    /**
+     * The screen on top can claim the system back press (Android back, Esc) by returning true,
+     * e.g. to ask "leave this level?" instead of dropping progress by accident.
+     */
+    var backInterceptor: (() -> Boolean)? = null
+
+    fun systemBack() {
+        if (backInterceptor?.invoke() != true) back()
+    }
 }
 
 @Composable

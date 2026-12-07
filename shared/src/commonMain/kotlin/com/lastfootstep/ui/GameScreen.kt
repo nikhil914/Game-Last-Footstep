@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -58,6 +59,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
 import androidx.compose.ui.unit.sp
 import com.lastfootstep.data.Progress
 import com.lastfootstep.data.Sfx
@@ -112,6 +114,7 @@ fun GameScreen(progress: Progress, levelIndex: Int?, daily: DailyDate?, special:
     var showLesson by remember(level) { mutableStateOf(true) }
     var result by remember(level) { mutableStateOf<WinResult?>(null) }
     var showHelp by remember { mutableStateOf(false) }
+    var confirmLeave by remember(level) { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
     val focus = remember { FocusRequester() }
 
@@ -204,9 +207,16 @@ fun GameScreen(progress: Progress, levelIndex: Int?, daily: DailyDate?, special:
         buzz(HapticFeedbackType.Reject)
     }
 
-    fun step(d: Dir) {
+    /** Returns true if Nom moved. */
+    fun step(d: Dir): Boolean {
+        if (result != null) return false
         val next = game.move(d)
-        if (next == game && game.status == Status.Playing) invalid() else commit(next)
+        if (next == game) {
+            if (game.status == Status.Playing) invalid()
+            return false
+        }
+        commit(next)
+        return true
     }
 
     fun undo() {
@@ -239,6 +249,29 @@ fun GameScreen(progress: Progress, levelIndex: Int?, daily: DailyDate?, special:
         when {
             p.size >= 2 && i == p[p.size - 2] -> undo()
             i in game.moves -> commit(game.moveTo(i))
+            game.status == Status.Playing -> {
+                // A fast finger can skip plates or cut a corner: fill in a straight run or a one-plate corner.
+                val from = level.tiles[game.current]
+                val to = level.tiles.getOrNull(i) ?: return
+                val dx = to.x - from.x
+                val dy = to.y - from.y
+                val hx = if (dx > 0) Dir.Right else Dir.Left
+                val vy = if (dy > 0) Dir.Down else Dir.Up
+                val routes = when {
+                    dy == 0 -> listOf(List(abs(dx)) { hx })
+                    dx == 0 -> listOf(List(abs(dy)) { vy })
+                    abs(dx) == 1 && abs(dy) == 1 -> listOf(listOf(hx, vy), listOf(vy, hx))
+                    else -> emptyList()
+                }
+                for (r in routes) {
+                    var g = game
+                    for (d in r) g = g.move(d)
+                    if (g.path.size == game.path.size + r.size) {
+                        for (k in game.path.size until g.path.size) commit(game.moveTo(g.path[k]))
+                        return
+                    }
+                }
+            }
         }
     }
 
@@ -269,6 +302,29 @@ fun GameScreen(progress: Progress, levelIndex: Int?, daily: DailyDate?, special:
         attempt = attempt.copy(hints = attempt.hints + 1)
         hintTile = h
         Sfx.hint()
+    }
+
+    // A stray back press mid-level asks first instead of throwing the walk away.
+    DisposableEffect(Unit) {
+        val interceptor: () -> Boolean = {
+            when {
+                confirmLeave -> {
+                    confirmLeave = false
+                    true
+                }
+                showHelp -> {
+                    showHelp = false
+                    true
+                }
+                result == null -> {
+                    confirmLeave = true
+                    true
+                }
+                else -> false
+            }
+        }
+        Nav.backInterceptor = interceptor
+        onDispose { if (Nav.backInterceptor === interceptor) Nav.backInterceptor = null }
     }
 
     LaunchedEffect(Unit) {
@@ -325,7 +381,7 @@ fun GameScreen(progress: Progress, levelIndex: Int?, daily: DailyDate?, special:
                     Key.R -> restart()
                     Key.H -> hint()
                     Key.M -> progress.edit { sound = !sound; Sfx.enabled = sound }
-                    Key.Escape -> Nav.back()
+                    Key.Escape -> Nav.systemBack()
                     Key.N, Key.Enter -> if (result != null) onNext() else return@onPreviewKeyEvent false
                     else -> return@onPreviewKeyEvent false
                 }
@@ -476,6 +532,19 @@ fun GameScreen(progress: Progress, levelIndex: Int?, daily: DailyDate?, special:
         }
 
         if (showHelp) HelpOverlay { showHelp = false }
+        if (confirmLeave && result == null) {
+            LeaveOverlay(
+                onResume = { confirmLeave = false },
+                onNewGame = {
+                    confirmLeave = false
+                    restart()
+                },
+                onExit = {
+                    confirmLeave = false
+                    Nav.back()
+                },
+            )
+        }
     }
 
     LaunchedEffect(levelIndex) {
@@ -620,6 +689,37 @@ private fun FailSheet(early: Boolean, left: Int, firstEarly: Boolean, onUndo: ()
 }
 
 @Composable
+private fun LeaveOverlay(onResume: () -> Unit, onNewGame: () -> Unit, onExit: () -> Unit) {
+    Box(
+        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)).clickable(remember { MutableInteractionSource() }, null, onClick = onResume),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier
+                .widthIn(max = 420.dp)
+                .padding(20.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(Ink.paper)
+                .border(2.dp, Ink.ink, RoundedCornerShape(24.dp))
+                .clickable(remember { MutableInteractionSource() }, null) {}
+                .padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text("Leave this table?", color = Ink.ink, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(6.dp))
+            Text("Are you sure you want to exit? Your walk on this level will be lost.", color = Ink.inkSoft, fontSize = 15.sp, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(16.dp))
+            PillButton("Resume", onResume, Modifier.fillMaxWidth())
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                PillButton("New game", onNewGame, Modifier.weight(1f), primary = false)
+                PillButton("Exit", onExit, Modifier.weight(1f), primary = false)
+            }
+        }
+    }
+}
+
+@Composable
 private fun HelpOverlay(onClose: () -> Unit) {
     Box(
         Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)).clickable(remember { MutableInteractionSource() }, null, onClick = onClose),
@@ -646,7 +746,7 @@ private fun HelpOverlay(onClose: () -> Unit) {
             Spacer(Modifier.height(10.dp))
             Text("Controls", color = Ink.ink, fontWeight = FontWeight.Bold, fontSize = 17.sp)
             Text(
-                "Drag across plates, tap the next plate, or flick. Drag back onto the last plate to undo.\n" +
+                "Swipe anywhere and Nom keeps walking as your finger moves, turning when you turn. Drag from Nom across plates, tap the next plate, or flick. Drag back onto the last plate to undo.\n" +
                     "Keys: arrows or WASD move, Z undo, R restart, H hint, M mute, Esc map.",
                 color = Ink.inkSoft, fontSize = 14.sp,
             )

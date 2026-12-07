@@ -77,7 +77,8 @@ data class BoardLook(
 
 /**
  * The table: plates of [food], the covered dessert on the exit, and Nom.
- * Input: drag across plates (drag back onto the previous plate to undo), tap a plate, or flick.
+ * Input: drag from Nom across plates (drag back onto the previous plate to undo), tap a plate,
+ * or swipe anywhere: Nom walks one plate per plate of finger travel, turning with the finger.
  */
 @Composable
 internal fun Board(
@@ -90,7 +91,7 @@ internal fun Board(
     ghostTarget: Int?,
     onTap: (Int) -> Unit,
     onDragTo: (Int) -> Unit,
-    onSwipe: (Dir) -> Unit,
+    onSwipe: (Dir) -> Boolean,
     a11yLabel: String,
     a11yActions: List<Pair<String, () -> Unit>>,
     modifier: Modifier = Modifier,
@@ -99,6 +100,7 @@ internal fun Board(
     val tap by rememberUpdatedState(onTap)
     val dragTo by rememberUpdatedState(onDragTo)
     val swipe by rememberUpdatedState(onSwipe)
+    val latestGame by rememberUpdatedState(game)
     val scope = rememberCoroutineScope()
     val particles = remember(level) { Particles() }
     val reduce = look.reduceMotion
@@ -292,8 +294,15 @@ internal fun Board(
                         val start = down.position
                         var last = start
                         var lastCell = cellOf(start, strict = false)
+                        // Starting on Nom: Nom follows the finger plate by plate (drag back to undo).
+                        // Starting anywhere else: a swipe. Nom walks one plate per plate the finger
+                        // travels and turns when the finger turns, so one long swipe can cross the table.
+                        val follow = lastCell != null && lastCell == latestGame.current
                         var dragging = false
                         var moved = false
+                        var anchor = start
+                        var steps = 0
+                        var blocked: Dir? = null
                         val slop = viewConfiguration.touchSlop
                         while (true) {
                             val event = awaitPointerEvent()
@@ -301,11 +310,11 @@ internal fun Board(
                             if (!ch.pressed) break
                             val pos = ch.position
                             if (!dragging && (pos - start).getDistance() > slop) dragging = true
-                            if (dragging) {
+                            if (dragging && follow) {
                                 // walk along the segment so fast drags don't skip plates
-                                val steps = ((pos - last).getDistance() / (geometry[0] * 0.2f)).toInt().coerceAtLeast(1)
-                                for (k in 1..steps) {
-                                    val q = last + (pos - last) * (k.toFloat() / steps)
+                                val n = ((pos - last).getDistance() / (geometry[0] * 0.2f)).toInt().coerceAtLeast(1)
+                                for (k in 1..n) {
+                                    val q = last + (pos - last) * (k.toFloat() / n)
                                     val c = cellOf(q, strict = true)
                                     if (c != null && c != lastCell) {
                                         lastCell = c
@@ -313,9 +322,40 @@ internal fun Board(
                                         dragTo(c)
                                     }
                                 }
-                                last = pos
+                                ch.consume()
+                            } else if (dragging) {
+                                // The first plate comes quickly (a flick); each later one needs most of a plate of travel.
+                                while (true) {
+                                    val need = geometry[0] * (if (steps == 0) 0.35f else 0.75f)
+                                    val d = pos - anchor
+                                    val horizontal = abs(d.x) >= abs(d.y)
+                                    val along = if (horizontal) abs(d.x) else abs(d.y)
+                                    if (along < need) break
+                                    val dir = if (horizontal) (if (d.x > 0) Dir.Right else Dir.Left) else (if (d.y > 0) Dir.Down else Dir.Up)
+                                    // Re-centre across the travel axis so a turn starts fresh.
+                                    anchor = if (horizontal) {
+                                        Offset(anchor.x + (if (d.x > 0) need else -need), pos.y)
+                                    } else {
+                                        Offset(pos.x, anchor.y + (if (d.y > 0) need else -need))
+                                    }
+                                    if (dir == blocked) {
+                                        // Keep pushing into a wall: stay put quietly until the finger turns.
+                                        anchor = pos
+                                        break
+                                    }
+                                    steps++
+                                    moved = true
+                                    if (swipe(dir)) {
+                                        blocked = null
+                                    } else {
+                                        blocked = dir
+                                        anchor = pos
+                                        break
+                                    }
+                                }
                                 ch.consume()
                             }
+                            last = pos
                         }
                         if (!dragging) {
                             cellOf(start, strict = false)?.let { tap(it) }
