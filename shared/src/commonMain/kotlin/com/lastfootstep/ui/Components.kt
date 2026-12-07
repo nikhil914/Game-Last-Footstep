@@ -10,6 +10,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -291,5 +296,35 @@ fun ScreenHeader(title: String, onBack: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         SmallIconButton(Icon.Back, "Back", onClick = onBack)
         Text(title, color = Ink.ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+/** A yes/no card over a dimmed screen. Tapping outside the card cancels. */
+@Composable
+fun ConfirmOverlay(title: String, body: String, confirmLabel: String, cancelLabel: String, onConfirm: () -> Unit, onCancel: () -> Unit) {
+    Box(
+        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)).clickable(remember { MutableInteractionSource() }, null, onClick = onCancel),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier
+                .widthIn(max = 420.dp)
+                .padding(20.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(Ink.paper)
+                .border(2.dp, Ink.ink, RoundedCornerShape(24.dp))
+                .clickable(remember { MutableInteractionSource() }, null) {}
+                .padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(title, color = Ink.ink, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(6.dp))
+            Text(body, color = Ink.inkSoft, fontSize = 15.sp, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(16.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                PillButton(cancelLabel, onCancel, Modifier.weight(1f))
+                PillButton(confirmLabel, onConfirm, Modifier.weight(1f), primary = false)
+            }
+        }
     }
 }
