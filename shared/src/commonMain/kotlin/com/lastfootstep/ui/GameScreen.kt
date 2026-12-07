@@ -209,7 +209,7 @@ fun GameScreen(progress: Progress, levelIndex: Int?, daily: DailyDate?, special:
 
     /** Returns true if Nom moved. */
     fun step(d: Dir): Boolean {
-        if (result != null) return false
+        if (result != null || confirmLeave) return false
         val next = game.move(d)
         if (next == game) {
             if (game.status == Status.Playing) invalid()
@@ -450,7 +450,7 @@ fun GameScreen(progress: Progress, levelIndex: Int?, daily: DailyDate?, special:
             }
             val header: @Composable () -> Unit = {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    SmallIconButton(Icon.Back, "Back to map") { Nav.back() }
+                    SmallIconButton(Icon.Back, "Back to map") { Nav.systemBack() }
                     Box(
                         Modifier.clip(RoundedCornerShape(14.dp)).background(Ink.card.copy(alpha = 0.85f)).padding(horizontal = 10.dp, vertical = 4.dp),
                     ) { Text(chip, color = Ink.inkSoft, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
@@ -533,16 +533,17 @@ fun GameScreen(progress: Progress, levelIndex: Int?, daily: DailyDate?, special:
 
         if (showHelp) HelpOverlay { showHelp = false }
         if (confirmLeave && result == null) {
-            LeaveOverlay(
-                onResume = { confirmLeave = false },
-                onNewGame = {
-                    confirmLeave = false
-                    restart()
-                },
-                onExit = {
+            // Nothing ticks while this is open: the board takes no moves until the player picks.
+            ConfirmOverlay(
+                title = "End this game?",
+                body = "Are you sure you want to end the game? Your walk on this level will be lost.",
+                confirmLabel = "End game",
+                cancelLabel = "Keep playing",
+                onConfirm = {
                     confirmLeave = false
                     Nav.back()
                 },
+                onCancel = { confirmLeave = false },
             )
         }
     }
@@ -684,37 +685,6 @@ private fun FailSheet(early: Boolean, left: Int, firstEarly: Boolean, onUndo: ()
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
             PillButton("Rewind", onRewind, Modifier.weight(1f), primary = false)
             PillButton("Restart", onRestart, Modifier.weight(1f), primary = false)
-        }
-    }
-}
-
-@Composable
-private fun LeaveOverlay(onResume: () -> Unit, onNewGame: () -> Unit, onExit: () -> Unit) {
-    Box(
-        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)).clickable(remember { MutableInteractionSource() }, null, onClick = onResume),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            Modifier
-                .widthIn(max = 420.dp)
-                .padding(20.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(Ink.paper)
-                .border(2.dp, Ink.ink, RoundedCornerShape(24.dp))
-                .clickable(remember { MutableInteractionSource() }, null) {}
-                .padding(20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text("Leave this table?", color = Ink.ink, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(6.dp))
-            Text("Are you sure you want to exit? Your walk on this level will be lost.", color = Ink.inkSoft, fontSize = 15.sp, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(16.dp))
-            PillButton("Resume", onResume, Modifier.fillMaxWidth())
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                PillButton("New game", onNewGame, Modifier.weight(1f), primary = false)
-                PillButton("Exit", onExit, Modifier.weight(1f), primary = false)
-            }
         }
     }
 }

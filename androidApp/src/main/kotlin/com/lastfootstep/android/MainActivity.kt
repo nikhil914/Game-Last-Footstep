@@ -4,7 +4,7 @@ import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
-import androidx.activity.compose.BackHandler
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.lastfootstep.data.initPlatform
@@ -20,10 +20,21 @@ class MainActivity : ComponentActivity() {
         )
         super.onCreate(savedInstanceState)
         initPlatform(this)
-        setContent {
-            // Back goes to the map first (a level asks before leaving), then leaves the app.
-            BackHandler(enabled = Nav.canGoBack) { Nav.systemBack() }
-            App()
-        }
+        // Back never closes the app on its own: a level asks before ending, other screens step back,
+        // and the map asks before exiting. One always-on callback owns every back press, so it can't
+        // fall through to the system the way a Compose BackHandler toggled by screen state could.
+        Nav.exitApp = { finish() }
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() = Nav.systemBack()
+            },
+        )
+        setContent { App() }
+    }
+
+    override fun onDestroy() {
+        if (isFinishing) Nav.confirmExit = false
+        super.onDestroy()
     }
 }
