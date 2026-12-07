@@ -45,3 +45,12 @@ jobs:
             adb logcat -d > logcat.txt || true
             grep -n -A40 "FATAL EXCEPTION" logcat.txt || echo "NO CRASH FOUND"
             ! grep -q "FATAL EXCEPTION" logcat.txt
+            adb shell input keyevent KEYCODE_BACK
+            sleep 2
+            adb shell input keyevent KEYCODE_BACK
+            sleep 2
+            adb shell input keyevent KEYCODE_BACK
+            sleep 2
+            adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" > focus.txt || true
+            cat focus.txt
+            grep -q com.lastfootstep focus.txt

@@ -59,8 +59,23 @@ object Nav {
      */
     var backInterceptor: (() -> Boolean)? = null
 
+    /** Home screen "exit the app?" dialog. Shown only where the platform can close the app. */
+    var confirmExit by mutableStateOf(false)
+
+    /** Closes the app. Set by the platform (Android finishes the activity); null where there is no app to close. */
+    var exitApp: (() -> Unit)? = null
+
+    /**
+     * Every system back press (Android back button or gesture, Esc) lands here, so back never closes the app by surprise:
+     * the screen on top may claim it, any other screen goes back one step, and the home screen asks before exiting.
+     */
     fun systemBack() {
-        if (backInterceptor?.invoke() != true) back()
+        when {
+            backInterceptor?.invoke() == true -> Unit
+            canGoBack -> back()
+            confirmExit -> confirmExit = false
+            exitApp != null -> confirmExit = true
+        }
     }
 }
 
@@ -106,6 +121,19 @@ fun App() {
                         onNext = { if (screen.index < Specials.all.lastIndex) Nav.replace(Screen.Special(screen.index + 1)) else Nav.back() },
                     )
                 }
+            }
+            if (Nav.confirmExit && Nav.current == Screen.Map) {
+                ConfirmOverlay(
+                    title = "Leave Last Footstep?",
+                    body = "Are you sure you want to exit?",
+                    confirmLabel = "Exit",
+                    cancelLabel = "Stay",
+                    onConfirm = {
+                        Nav.confirmExit = false
+                        Nav.exitApp?.invoke()
+                    },
+                    onCancel = { Nav.confirmExit = false },
+                )
             }
         }
     }
