@@ -43,9 +43,17 @@ object Daily {
     private fun candidate(day: Int, rnd: Random): Level {
         val w = 5 + rnd.nextInt(2)
         val h = 5 + rnd.nextInt(2)
+        return carve(w, h, 12 + rnd.nextInt(12), rnd, DAILY_NUMBER, "Daily plate", "A fresh table every day.")
+    }
+
+    /**
+     * Random Hamiltonian path on a w x h rectangle with [trimPercent] of it cut from the two ends.
+     * The ends become start and exit, so the room always has at least one route.
+     */
+    internal fun carve(w: Int, h: Int, trimPercent: Int, rnd: Random, number: Int, name: String, lesson: String): Level {
         val path = randomHamiltonianPath(w, h, rnd)
         val total = path.size
-        val trim = total * (12 + rnd.nextInt(12)) / 100
+        val trim = total * trimPercent / 100
         val fromStart = rnd.nextInt(trim + 1)
         val kept = path.subList(fromStart, total - (trim - fromStart))
         val grid = Array(h) { CharArray(w) { '.' } }
@@ -61,7 +69,51 @@ object Daily {
             .dropLastWhile { r -> r.all { it == '.' } }
         val left = rows.minOf { r -> r.indexOfFirst { it != '.' } }
         val right = rows.maxOf { r -> r.indexOfLast { it != '.' } }
-        return Level(DAILY_NUMBER, "Daily plate", "A fresh table every day.", rows.map { it.substring(left, right + 1) })
+        return Level(number, name, lesson, rows.map { it.substring(left, right + 1) })
+    }
+
+    /** Day of Daily #1. Shared numbers ("Daily #12") count from here. */
+    val firstDay: Int = dayNumber(2026, 12, 1)
+
+    fun number(day: Int): Int = day - firstDay + 1
+
+    /** Calendar date (year, month, day) for a day number; inverse of [dayNumber]. */
+    fun date(day: Int): Triple<Int, Int, Int> {
+        val z = day + 719468
+        val era = (if (z >= 0) z else z - 146096) / 146097
+        val doe = z - era * 146097
+        val yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365
+        val doy = doe - (365 * yoe + yoe / 4 - yoe / 100)
+        val mp = (5 * doy + 2) / 153
+        val d = doy - (153 * mp + 2) / 5 + 1
+        val m = if (mp < 10) mp + 3 else mp - 9
+        return Triple(yoe + era * 400 + (if (m <= 2) 1 else 0), m, d)
+    }
+
+    /**
+     * Spoiler-free result for sharing: the table's shape (everyone sees it anyway), never the route.
+     * The streak line only goes on today's plate.
+     */
+    fun shareText(level: Level, day: Int, stars: Int, attempt: Attempt, streak: Int?): String = buildString {
+        append("Last Footstep Daily #").append(number(day)).append(' ')
+        append("★".repeat(stars)).append("☆".repeat(3 - stars)).append('\n')
+        level.rows.forEach { row ->
+            row.forEach { c ->
+                append(
+                    when (c) {
+                        'S' -> "🥟"
+                        'E' -> "🍰"
+                        '#' -> "🟧"
+                        else -> "⬜"
+                    },
+                )
+            }
+            append('\n')
+        }
+        append(level.size).append(" plates · ")
+        append(attempt.undos).append(if (attempt.undos == 1) " undo · " else " undos · ")
+        append(if (attempt.hints == 0) "no hints" else "${attempt.hints} hint${if (attempt.hints == 1) "" else "s"}")
+        if (streak != null && streak > 1) append("\n🔥 ").append(streak).append("-day streak")
     }
 
     const val DAILY_NUMBER = 1000

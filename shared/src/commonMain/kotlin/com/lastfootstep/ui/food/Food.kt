@@ -82,7 +82,14 @@ enum class Food(val label: String, val crumb: Color, val isDessert: Boolean = fa
     companion object {
         val levelFoods: List<Food> = entries.filter { !it.isDessert }
 
-        /** The food served on every plate of level [index] (0-based). */
-        fun forLevel(index: Int): Food = levelFoods[index.mod(levelFoods.size)]
+        /**
+         * The food served on every plate of level [index] (0-based). After the first round each
+         * round reshuffles the order (stride 17 is coprime to 50), so a world never repeats one food.
+         */
+        fun forLevel(index: Int): Food {
+            val n = levelFoods.size
+            val round = index / n
+            return if (round == 0) levelFoods[index] else levelFoods[(index * 17 + round * 7).mod(n)]
+        }
     }
 }

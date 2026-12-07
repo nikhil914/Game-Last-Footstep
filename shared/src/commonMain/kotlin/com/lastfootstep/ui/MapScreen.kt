@@ -121,7 +121,7 @@ fun MapScreen(progress: Progress) {
                 SmallIconButton(Icon.Pantry, "Pantry") { Nav.go(Screen.Pantry) }
                 SmallIconButton(Icon.Settings, "Settings") { Nav.go(Screen.Settings) }
             }
-            DailyCard(progress, todayNumber) { Nav.go(Screen.DailyPlate) }
+            DailyCard(progress, todayNumber) { Nav.go(Screen.DailyPlate(todayNumber)) }
             SpecialsCard(progress)
             }
             LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -145,6 +145,12 @@ fun MapScreen(progress: Progress) {
                                 toast = "Clear an earlier level to open this one."
                             }
                         }
+                    }
+                }
+                item {
+                    EndlessCard(progress) {
+                        Sfx.bonk()
+                        toast = "Clear level 100 to open more plates."
                     }
                 }
                 item { Spacer(Modifier.height(40.dp)) }
@@ -188,6 +194,7 @@ private fun DailyCard(progress: Progress, todayNumber: Int, onOpen: () -> Unit) 
                 color = Ink.inkSoft, fontSize = 14.sp,
             )
         }
+        SmallIconButton(Icon.Calendar, "Past dailies") { Nav.go(Screen.DailyArchive) }
         IconView(if (done) Icon.Check else Icon.Play, Ink.ink, 22.dp)
     }
 }

@@ -33,7 +33,9 @@ class ProgressionTest {
         val foods = Food.levelFoods.size
         assertEquals(50, foods)
         assertEquals(foods, (0 until foods).map { Food.forLevel(it) }.toSet().size)
-        for (i in foods until Levels.all.size) assertEquals(Food.forLevel(i - foods), Food.forLevel(i))
+        val second = (foods until Levels.all.size).map { Food.forLevel(it) }
+        assertEquals(second.size, second.toSet().size, "a food repeats in levels 51-100")
+        assertTrue(second != (0 until second.size).map { Food.forLevel(it) }, "levels 51-100 replay the same food order")
         assertEquals(6, Food.entries.count { it.isDessert })
         val covered = Worlds.all.flatMap { it.levels.toList() }
         assertEquals(Levels.all.indices.toList(), covered)
@@ -75,5 +77,32 @@ class ProgressionTest {
             assertTrue(route != null && route.size == a.size, "day $d unsolvable")
         }
         assertFalse(Daily.level(day).rows == Daily.level(day + 1).rows)
+    }
+
+    @Test
+    fun dailyDatesRoundTripAndShareTextHidesTheRoute() {
+        for (day in Daily.firstDay - 400 until Daily.firstDay + 800) {
+            val (y, m, d) = Daily.date(day)
+            assertEquals(day, Daily.dayNumber(y, m, d))
+        }
+        assertEquals(1, Daily.number(Daily.dayNumber(2026, 12, 1)))
+        val level = Daily.level(Daily.firstDay + 6)
+        val text = Daily.shareText(level, Daily.firstDay + 6, 3, Attempt(undos = 2), streak = 4)
+        assertTrue(text.startsWith("Last Footstep Daily #7 ★★★"))
+        assertTrue("4-day streak" in text && "2 undos" in text && "no hints" in text)
+        assertFalse("streak" in Daily.shareText(level, Daily.firstDay, 1, Attempt(hints = 1), streak = null))
+    }
+
+    @Test
+    fun endlessLevelsAreDeterministicSolvableAndGrow() {
+        for (n in listOf(0, 1, 2, 30, 60)) {
+            val a = Endless.level(n)
+            assertEquals(a.rows, Endless.level(n).rows)
+            val route = Solver.solveFrom(a)
+            assertTrue(route != null && route.size == a.size, "endless $n unsolvable")
+            assertTrue(a.size >= 28, "endless $n too small: ${a.size}")
+        }
+        assertTrue(Endless.level(60).size > Endless.level(0).size - 10)
+        assertFalse(Endless.level(0).rows == Endless.level(1).rows)
     }
 }

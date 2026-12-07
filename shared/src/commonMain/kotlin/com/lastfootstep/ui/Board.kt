@@ -86,6 +86,8 @@ internal fun Board(
     food: Food,
     look: BoardLook,
     hintTile: Int?,
+    hintGlow: Set<Int>,
+    hintTrail: List<Int>,
     marked: Set<Int>,
     bonk: Int,
     ghostTarget: Int?,
@@ -415,12 +417,29 @@ internal fun Board(
                     drawCircle(Ink.hint.copy(alpha = 0.35f), cell * 0.5f, c)
                     drawCircle(Ink.hint, cell * 0.46f, c, style = Stroke(cell * 0.07f))
                 }
+                if (i in hintGlow && g < 0.5f) {
+                    drawCircle(Ink.hint.copy(alpha = 0.25f + 0.2f * pulse), cell * 0.5f, c)
+                    drawCircle(
+                        Ink.hint, cell * 0.47f, c,
+                        style = Stroke(cell * 0.06f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(cell * 0.1f, cell * 0.07f))),
+                    )
+                }
                 if (i in marked && g < 0.5f) {
                     drawCircle(
                         Ink.danger, cell * 0.47f, c,
                         style = Stroke(cell * 0.06f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(cell * 0.12f, cell * 0.08f))),
                     )
                 }
+            }
+
+            // full hint: a dotted trail along the rest of the route
+            if (hintTrail.size > 1) {
+                hintTrail.zipWithNext().forEach { (from, to) ->
+                    val a = centerOf(from)
+                    val b = centerOf(to)
+                    for (k in 0..2) drawCircle(Ink.hint, cell * 0.05f, a + (b - a) * (k / 3f))
+                }
+                drawCircle(Ink.hint, cell * 0.09f, centerOf(hintTrail.last()))
             }
 
             // hint footprints from Nom to the hinted plate
