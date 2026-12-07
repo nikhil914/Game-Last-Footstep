@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.rememberScrollState
@@ -34,12 +36,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lastfootstep.data.Progress
 import com.lastfootstep.data.Sfx
+import com.lastfootstep.game.HintCodes
 import com.lastfootstep.ui.character.Hat
 import com.lastfootstep.ui.food.Food
 import com.lastfootstep.ui.theme.Ink
@@ -94,6 +100,8 @@ fun SettingsScreen(progress: Progress) {
                     color = Ink.danger,
                 )
             }
+            Section("Hint code")
+            HintCodeRow(progress)
             Spacer(Modifier.height(20.dp))
             Section("About")
             Text(
@@ -104,6 +112,46 @@ fun SettingsScreen(progress: Progress) {
             Spacer(Modifier.height(32.dp))
         }
     }
+}
+
+@Composable
+private fun HintCodeRow(progress: Progress) {
+    var code by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf<String?>(null) }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+        BasicTextField(
+            value = code,
+            onValueChange = { v ->
+                code = HintCodes.normalize(v).take(HintCodes.LENGTH)
+                message = null
+            },
+            singleLine = true,
+            textStyle = TextStyle(color = Ink.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false, keyboardType = KeyboardType.Ascii),
+            decorationBox = { inner ->
+                Box(
+                    Modifier.clip(RoundedCornerShape(14.dp)).background(Ink.card).border(2.dp, Ink.inkSoft.copy(alpha = 0.3f), RoundedCornerShape(14.dp))
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                ) {
+                    if (code.isEmpty()) Text("9-character code", color = Ink.inkSoft, fontSize = 16.sp)
+                    inner()
+                }
+            },
+            modifier = Modifier.weight(1f).semantics { contentDescription = "Hint code" },
+        )
+        PillButton("Redeem", {
+            message = when (progress.redeem(code)) {
+                Progress.Redeem.Added -> {
+                    Sfx.hint()
+                    code = ""
+                    "+${HintCodes.HINTS} hints added. You have ${progress.wallet}."
+                }
+                Progress.Redeem.AlreadyUsed -> "That code was already used on this device."
+                Progress.Redeem.Unknown -> "That code doesn't match."
+            }
+        }, primary = code.length == HintCodes.LENGTH)
+    }
+    message?.let { Text(it, color = Ink.inkSoft, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp)) }
 }
 
 @Composable
