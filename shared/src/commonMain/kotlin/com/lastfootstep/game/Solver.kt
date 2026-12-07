@@ -65,7 +65,12 @@ object Solver {
      * Like [countSolutions], but gives up after [budget] search steps and returns null,
      * so generated boards with huge search trees can be skipped instead of stalling the UI.
      */
-    fun countSolutionsWithin(level: Level, limit: Int, budget: Int): Int? {
+    fun countSolutionsWithin(level: Level, limit: Int, budget: Int): Int? = searchWithin(level, limit, budget)?.routes
+
+    /** Routes found (up to a limit) and search steps used. More steps on a one-route board = more dead ends to rule out. */
+    data class Work(val routes: Int, val steps: Int)
+
+    fun searchWithin(level: Level, limit: Int, budget: Int): Work? {
         val visited = BooleanArray(level.size)
         visited[level.start] = true
         var count = 0
@@ -85,7 +90,7 @@ object Solver {
             }
         }
         dfs(level.start, 1)
-        return if (steps > budget && count < limit) null else count
+        return if (steps > budget && count < limit) null else Work(count, steps)
     }
 
     private fun search(level: Level, visited: BooleanArray, route: MutableList<Int>, depth: Int): Boolean {

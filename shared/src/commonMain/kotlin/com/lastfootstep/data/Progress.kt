@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.lastfootstep.game.HintCodes
 import com.lastfootstep.game.Levels
 import com.lastfootstep.game.Specials
 import com.lastfootstep.game.Unlocks
@@ -67,14 +68,31 @@ class Progress private constructor() {
         var bonus = 0
         if (earned > before) stars[level] = earned
         if (earned == 3 && before < 3) bonus++
-        wallet = (wallet + bonus).coerceAtMost(MAX_HINTS)
+        if (bonus > 0) wallet = earned(bonus)
         save()
         return bonus
     }
 
+    /** Earned hints fill the wallet up to [MAX_HINTS]; a bigger wallet from a code is never cut. Spending is n < 0. */
     fun addHints(n: Int) {
-        wallet = (wallet + n).coerceIn(0, MAX_HINTS)
+        wallet = if (n >= 0) earned(n) else (wallet + n).coerceAtLeast(0)
         save()
+    }
+
+    private fun earned(n: Int) = maxOf(wallet, (wallet + n).coerceAtMost(MAX_HINTS))
+
+    /** Codes redeemed on this install, by index in [HintCodes]. */
+    val redeemedCodes = mutableStateListOf<Int>()
+
+    enum class Redeem { Added, AlreadyUsed, Unknown }
+
+    fun redeem(input: String): Redeem {
+        val i = HintCodes.indexOf(input) ?: return Redeem.Unknown
+        if (i in redeemedCodes) return Redeem.AlreadyUsed
+        redeemedCodes += i
+        wallet += HintCodes.HINTS
+        save()
+        return Redeem.Added
     }
 
     fun edit(block: Progress.() -> Unit) {
@@ -112,6 +130,7 @@ class Progress private constructor() {
         storePut("lf.specials", specialStars.joinToString(","))
         storePut("lf.dailies", dailyStars.entries.joinToString(",") { "${it.key}:${it.value}" })
         storePut("lf.endless", endlessNext.toString())
+        storePut("lf.codes", redeemedCodes.joinToString(","))
     }
 
     companion object {
@@ -148,6 +167,7 @@ class Progress private constructor() {
             }
             endlessNext = (storeGet("lf.endless")?.toIntOrNull() ?: 0).coerceAtLeast(0)
             hat = storeGet("lf.hat")?.toIntOrNull() ?: 0
+            storeGet("lf.codes")?.split(",")?.mapNotNull { it.toIntOrNull() }?.let { redeemedCodes.addAll(it.distinct()) }
             Sfx.enabled = sound
         }
     }
