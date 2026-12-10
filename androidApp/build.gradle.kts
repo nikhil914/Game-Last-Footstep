@@ -17,8 +17,8 @@ android {
         applicationId = "com.lastfootstep"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 13
-        versionName = "0.7.2"
+        versionCode = 14
+        versionName = "0.8.0"
     }
 
     signingConfigs {
@@ -51,4 +51,5 @@ dependencies {
     implementation(projects.shared)
     implementation(libs.androidx.activity.compose)
     implementation(libs.play.review)
+    implementation(libs.play.app.update)
 }

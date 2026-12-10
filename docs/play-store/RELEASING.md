@@ -58,3 +58,11 @@ The four `RELEASE_*` signing secrets are already set. The key they hold is the P
 - `The caller does not have permission`: the service account lacks Last Footstep in Play Console app permissions, or the permission change has not reached the API yet (it can take up to a day).
 - `Only releases with status draft may be created on draft app`: set `PLAY_RELEASE_STATUS` to `draft`.
 - `Package not found`: Play only accepts API uploads after the first bundle was uploaded by hand, which is already done for `com.lastfootstep`.
+
+## In-app updates
+
+Players on an older Play build are offered the new version on launch. By default it downloads in the background and the map shows a "Restart" card once it is ready. A player who taps "not now" is asked again after 3 days, or straight away when a newer version is out.
+
+A release with in-app update priority 4 or 5 blocks the game until it is installed. Play Console has no field for priority; it can only be set when the bundle is uploaded through the API (`inAppUpdatePriority` on `r0adkll/upload-google-play`). The upload in `build.yml` leaves it at 0, so every update is the background kind.
+
+In-app updates only work for builds installed from Play. To try one, use internal app sharing or an internal testing build with a lower `versionCode` than the newest one on that track.
