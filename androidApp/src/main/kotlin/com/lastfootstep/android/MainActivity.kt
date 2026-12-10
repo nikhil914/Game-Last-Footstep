@@ -15,6 +15,8 @@ import com.lastfootstep.ui.App
 import com.lastfootstep.ui.Nav
 
 class MainActivity : ComponentActivity() {
+    private lateinit var updates: InAppUpdates
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // Light tablecloths everywhere, so always use dark system bar icons.
         enableEdgeToEdge(
@@ -37,6 +39,8 @@ class MainActivity : ComponentActivity() {
             val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
             runCatching { startActivity(Intent.createChooser(send, null)) }.isSuccess
         }
+        updates = InAppUpdates(this)
+        updates.start()
         onBackPressedDispatcher.addCallback(
             this,
             object : OnBackPressedCallback(true) {
@@ -46,8 +50,14 @@ class MainActivity : ComponentActivity() {
         setContent { App() }
     }
 
+    override fun onResume() {
+        super.onResume()
+        updates.resume()
+    }
+
     override fun onDestroy() {
         if (isFinishing) Nav.confirmExit = false
+        updates.stop()
         PlatformHooks.requestReview = null
         PlatformHooks.shareText = null
         super.onDestroy()

@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import com.lastfootstep.data.PlatformHooks
 import com.lastfootstep.data.Progress
 import com.lastfootstep.data.Sfx
 import com.lastfootstep.game.Daily
@@ -144,6 +145,21 @@ fun App() {
                         Nav.exitApp?.invoke()
                     },
                     onCancel = { Nav.confirmExit = false },
+                )
+            }
+            // Only on the map, so a downloaded update never interrupts a plate in progress.
+            // "Later" hides it until the app comes back to the foreground.
+            if (PlatformHooks.updateReady && PlatformHooks.installUpdate != null && Nav.current == Screen.Map && !Nav.confirmExit) {
+                ConfirmOverlay(
+                    title = "Fresh batch ready",
+                    body = "A new version of Last Footstep has downloaded. Restart now to dig in? Your progress stays.",
+                    confirmLabel = "Restart",
+                    cancelLabel = "Later",
+                    onConfirm = {
+                        PlatformHooks.updateReady = false
+                        PlatformHooks.installUpdate?.invoke()
+                    },
+                    onCancel = { PlatformHooks.updateReady = false },
                 )
             }
         }
