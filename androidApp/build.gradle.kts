@@ -52,4 +52,6 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.play.review)
     implementation(libs.play.app.update)
+    // app-update pulls in Fragment 1.1, which predates the Activity Result API it uses.
+    implementation(libs.androidx.fragment)
 }
