@@ -17,14 +17,26 @@ import com.lastfootstep.game.Dir
  */
 enum class Mood { Neutral, Happy, Worried, Sad }
 
-/** Hats unlocked with stars. Index is stored in progress. */
-enum class Hat(val label: String, val starsNeeded: Int) {
+/** Hats unlocked with stars or a daily streak. The index is saved, so only add at the end. */
+enum class Hat(val label: String, val starsNeeded: Int, val streakNeeded: Int = 0) {
     None("No hat", 0),
     Chef("Chef hat", 15),
     Party("Party hat", 40),
     Flower("Flower", 70),
     Bow("Bow", 100),
     Crown("Crown", 140),
+    Beanie("Beanie", 190),
+    TopHat("Top hat", 240),
+    GoldenToque("Toque", 300),
+    Leaf("Leaf", 0, streakNeeded = 7),
+    Candle("Candle", 0, streakNeeded = 30),
+    Comet("Comet", 0, streakNeeded = 100),
+    ;
+
+    fun unlocked(stars: Int, bestStreak: Int): Boolean = stars >= starsNeeded && bestStreak >= streakNeeded
+
+    /** Short label for a locked hat, e.g. "190★" or "7 day" (streak). */
+    val price: String get() = if (streakNeeded > 0) "$streakNeeded day" else "$starsNeeded★"
 }
 
 data class NomPose(
@@ -186,14 +198,15 @@ private fun DrawScope.drawHat(hat: Hat, top: Offset, w: Float, cell: Float) {
     val o = Stroke(cell * 0.025f)
     when (hat) {
         Hat.None -> Unit
-        Hat.Chef -> {
+        Hat.Chef, Hat.GoldenToque -> {
+            val cloth = if (hat == Hat.Chef) Color.White else Color(0xFFF2B632)
             val base = Offset(top.x - w * 0.22f, top.y - cell * 0.06f)
-            drawRoundRect(Color.White, base, Size(w * 0.44f, cell * 0.08f), CornerRadius(cell * 0.02f))
+            drawRoundRect(cloth, base, Size(w * 0.44f, cell * 0.08f), CornerRadius(cell * 0.02f))
             drawRoundRect(NomInk, base, Size(w * 0.44f, cell * 0.08f), CornerRadius(cell * 0.02f), style = o)
             for (k in -1..1) {
                 val c = Offset(top.x + k * w * 0.14f, top.y - cell * 0.12f - (if (k == 0) cell * 0.03f else 0f))
                 drawCircle(NomInk, cell * 0.085f, c)
-                drawCircle(Color.White, cell * 0.07f, c)
+                drawCircle(cloth, cell * 0.07f, c)
             }
         }
         Hat.Party -> {
@@ -242,6 +255,63 @@ private fun DrawScope.drawHat(hat: Hat, top: Offset, w: Float, cell: Float) {
             }
             drawPath(crown, Color(0xFFF2B632))
             drawPath(crown, NomInk, style = o)
+        }
+        Hat.Beanie -> {
+            val dome = Path().apply {
+                moveTo(top.x - w * 0.24f, top.y + cell * 0.02f)
+                cubicTo(top.x - w * 0.22f, top.y - cell * 0.2f, top.x + w * 0.22f, top.y - cell * 0.2f, top.x + w * 0.24f, top.y + cell * 0.02f)
+                close()
+            }
+            drawPath(dome, Color(0xFF3FA7A0))
+            drawPath(dome, NomInk, style = o)
+            val band = Offset(top.x - w * 0.26f, top.y - cell * 0.02f)
+            drawRoundRect(Color(0xFFFFF1C9), band, Size(w * 0.52f, cell * 0.06f), CornerRadius(cell * 0.03f))
+            drawRoundRect(NomInk, band, Size(w * 0.52f, cell * 0.06f), CornerRadius(cell * 0.03f), style = o)
+            drawCircle(Color(0xFFFFF1C9), cell * 0.045f, Offset(top.x, top.y - cell * 0.15f))
+            drawCircle(NomInk, cell * 0.045f, Offset(top.x, top.y - cell * 0.15f), style = o)
+        }
+        Hat.TopHat -> {
+            val felt = Color(0xFF4A3F6B)
+            drawRoundRect(felt, Offset(top.x - w * 0.17f, top.y - cell * 0.22f), Size(w * 0.34f, cell * 0.22f), CornerRadius(cell * 0.02f))
+            drawRect(Color(0xFFFF7A59), Offset(top.x - w * 0.17f, top.y - cell * 0.07f), Size(w * 0.34f, cell * 0.045f))
+            drawRoundRect(NomInk, Offset(top.x - w * 0.17f, top.y - cell * 0.22f), Size(w * 0.34f, cell * 0.22f), CornerRadius(cell * 0.02f), style = o)
+            drawRoundRect(felt, Offset(top.x - w * 0.28f, top.y - cell * 0.025f), Size(w * 0.56f, cell * 0.05f), CornerRadius(cell * 0.025f))
+            drawRoundRect(NomInk, Offset(top.x - w * 0.28f, top.y - cell * 0.025f), Size(w * 0.56f, cell * 0.05f), CornerRadius(cell * 0.025f), style = o)
+        }
+        Hat.Leaf -> {
+            val c = Offset(top.x, top.y - cell * 0.06f)
+            for (k in 0 until 4) {
+                rotate(45f + k * 90f, c) {
+                    drawCircle(NomInk, cell * 0.055f, Offset(c.x, c.y - cell * 0.055f))
+                    drawCircle(Color(0xFF4CAF50), cell * 0.043f, Offset(c.x, c.y - cell * 0.055f))
+                }
+            }
+            drawCircle(Color(0xFFA5E0A0), cell * 0.02f, c)
+        }
+        Hat.Candle -> {
+            val stick = Offset(top.x - cell * 0.035f, top.y - cell * 0.15f)
+            drawRect(Color(0xFFFFF6E9), stick, Size(cell * 0.07f, cell * 0.16f))
+            for (k in 0..1) drawRect(Color(0xFFFF6FA8), Offset(stick.x, stick.y + cell * (0.03f + 0.06f * k)), Size(cell * 0.07f, cell * 0.025f))
+            drawRect(NomInk, stick, Size(cell * 0.07f, cell * 0.16f), style = o)
+            drawCircle(Color(0xFFFF9A1F), cell * 0.045f, Offset(top.x, top.y - cell * 0.2f))
+            drawCircle(Color(0xFFFFE14D), cell * 0.025f, Offset(top.x, top.y - cell * 0.19f))
+        }
+        Hat.Comet -> {
+            val c = Offset(top.x + w * 0.08f, top.y - cell * 0.12f)
+            for (k in -1..1) {
+                drawLine(Color(0xFF5C9DFF), c, Offset(c.x - w * 0.36f, c.y + cell * (0.05f + 0.045f * k)), cell * 0.03f)
+            }
+            val star = Path().apply {
+                for (k in 0 until 10) {
+                    val r = if (k % 2 == 0) cell * 0.095f else cell * 0.045f
+                    val a = (-90f + k * 36f) * kotlin.math.PI.toFloat() / 180f
+                    val p = Offset(c.x + r * kotlin.math.cos(a), c.y + r * kotlin.math.sin(a))
+                    if (k == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y)
+                }
+                close()
+            }
+            drawPath(star, Color(0xFFFFD23F))
+            drawPath(star, NomInk, style = o)
         }
     }
 }

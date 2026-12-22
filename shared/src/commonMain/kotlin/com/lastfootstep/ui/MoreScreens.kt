@@ -1,5 +1,6 @@
 package com.lastfootstep.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -32,7 +34,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -43,13 +47,19 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.lastfootstep.data.PlatformHooks
 import com.lastfootstep.data.Progress
 import com.lastfootstep.data.Sfx
+import com.lastfootstep.game.FriendBoard
+import com.lastfootstep.game.FriendBoards
 import com.lastfootstep.game.HintCodes
 import com.lastfootstep.ui.character.Hat
 import com.lastfootstep.ui.food.Food
+import com.lastfootstep.ui.food.drawPlate
 import com.lastfootstep.ui.theme.Ink
+import com.lastfootstep.ui.theme.PlateStyle
 import com.lastfootstep.ui.theme.Worlds
+import kotlin.random.Random
 
 @Composable
 fun SettingsScreen(progress: Progress) {
@@ -71,6 +81,13 @@ fun SettingsScreen(progress: Progress) {
             Section("Help while playing")
             ToggleRow("Highlight next plates", "Rings the plates you can step to. Always on in the Orchard.", progress.showMoves) { progress.edit { showMoves = it } }
             ToggleRow("Warn about stranded plates", "Circles plates your last move cut off.", progress.strandWarning) { progress.edit { strandWarning = it } }
+
+            PlatformHooks.pinWidget?.let { pin ->
+                Section("Home screen")
+                Text("A small Nom that waits for today's plate and shows your streak.", color = Ink.inkSoft, fontSize = 14.sp)
+                Spacer(Modifier.height(8.dp))
+                PillButton("Add the daily widget", pin, primary = false)
+            }
 
             Section("Accessibility")
             ToggleRow("Reduce motion", "No hops, squash, confetti or wobble.", progress.reduceMotion) { progress.edit { reduceMotion = it } }
@@ -119,26 +136,10 @@ private fun HintCodeRow(progress: Progress) {
     var code by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-        BasicTextField(
-            value = code,
-            onValueChange = { v ->
-                code = HintCodes.normalize(v).take(HintCodes.LENGTH)
-                message = null
-            },
-            singleLine = true,
-            textStyle = TextStyle(color = Ink.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp),
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false, keyboardType = KeyboardType.Ascii),
-            decorationBox = { inner ->
-                Box(
-                    Modifier.clip(RoundedCornerShape(14.dp)).background(Ink.card).border(2.dp, Ink.inkSoft.copy(alpha = 0.3f), RoundedCornerShape(14.dp))
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                ) {
-                    if (code.isEmpty()) Text("9-character code", color = Ink.inkSoft, fontSize = 16.sp)
-                    inner()
-                }
-            },
-            modifier = Modifier.weight(1f).semantics { contentDescription = "Hint code" },
-        )
+        CodeField(code, "9-character code", "Hint code", Modifier.weight(1f)) { v ->
+            code = HintCodes.normalize(v).take(HintCodes.LENGTH)
+            message = null
+        }
         PillButton("Redeem", {
             message = when (progress.redeem(code)) {
                 Progress.Redeem.Added -> {
@@ -152,6 +153,65 @@ private fun HintCodeRow(progress: Progress) {
         }, primary = code.length == HintCodes.LENGTH)
     }
     message?.let { Text(it, color = Ink.inkSoft, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp)) }
+}
+
+@Composable
+private fun CodeField(value: String, placeholder: String, label: String, modifier: Modifier = Modifier, onChange: (String) -> Unit) {
+    BasicTextField(
+        value = value,
+        onValueChange = onChange,
+        singleLine = true,
+        textStyle = TextStyle(color = Ink.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp),
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false, keyboardType = KeyboardType.Ascii),
+        decorationBox = { inner ->
+            Box(
+                Modifier.clip(RoundedCornerShape(14.dp)).background(Ink.card).border(2.dp, Ink.inkSoft.copy(alpha = 0.3f), RoundedCornerShape(14.dp))
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+            ) {
+                if (value.isEmpty()) Text(placeholder, color = Ink.inkSoft, fontSize = 16.sp)
+                inner()
+            }
+        },
+        modifier = modifier.semantics { contentDescription = label },
+    )
+}
+
+/** Play a friend's board from its code, or make one to send. */
+@Composable
+fun FriendTableScreen() {
+    var code by remember { mutableStateOf("") }
+    var wrong by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().background(Ink.paper).safeDrawingPadding()) {
+        ScreenHeader("Friend's table") { Nav.back() }
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).widthIn(max = 560.dp)) {
+            Section("Got a code?")
+            Text("Play the same board as your friend and try to beat their result.", color = Ink.inkSoft, fontSize = 14.sp)
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                CodeField(code, "ABC-1234", "Friend's code", Modifier.weight(1f)) { v ->
+                    code = FriendBoards.find(v)
+                    wrong = false
+                }
+                PillButton("Play", {
+                    val board = FriendBoards.decode(code)
+                    if (board == null) {
+                        wrong = true
+                        Sfx.bonk()
+                    } else {
+                        Nav.go(Screen.Friend(FriendPlay(board, mine = false)))
+                    }
+                }, primary = code.length == FriendBoards.LENGTH)
+            }
+            if (wrong) Text("That code doesn't match. Check for a typo.", color = Ink.danger, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+            Section("Set a table")
+            Text("Clear a fresh board, then send its code with your result. No account needed.", color = Ink.inkSoft, fontSize = 14.sp)
+            Spacer(Modifier.height(8.dp))
+            PillButton("New board", {
+                val seed = Random.nextInt(FriendBoards.SEEDS)
+                Nav.go(Screen.Friend(FriendPlay(FriendBoard(seed, 0, 0), mine = true)))
+            }, Modifier.fillMaxWidth(), icon = Icon.Play)
+        }
+    }
 }
 
 @Composable
@@ -181,7 +241,10 @@ fun PantryScreen(progress: Progress) {
             modifier = Modifier.fillMaxSize(),
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
-                HatPicker(progress)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HatPicker(progress)
+                    PlatePicker(progress)
+                }
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
                 val f = selected
@@ -228,30 +291,79 @@ private fun HatPicker(progress: Progress) {
     Card(Modifier.fillMaxWidth()) {
         Column {
             Text("Nom's hats", color = Ink.ink, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-            Text("Unlock hats with stars. You have ${progress.totalStars}.", color = Ink.inkSoft, fontSize = 14.sp)
+            Text(
+                "Unlock hats with stars from any mode, or with a daily streak. You have ${progress.rewardStars} stars and a best streak of ${progress.dailyBest}.",
+                color = Ink.inkSoft, fontSize = 14.sp,
+            )
             Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                Hat.entries.forEach { hat ->
-                    val open = progress.totalStars >= hat.starsNeeded
-                    val chosen = progress.hat == hat.ordinal
-                    Column(
-                        Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(if (chosen) Ink.coral.copy(alpha = 0.3f) else Ink.paper)
-                            .clickable(enabled = open, role = Role.Button) { progress.edit { this.hat = hat.ordinal } }
-                            .padding(vertical = 6.dp)
-                            .semantics { contentDescription = hat.label + if (open) "" else ", needs ${hat.starsNeeded} stars" },
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            NomBadge(44.dp, if (open) hat else Hat.None)
-                            if (!open) IconView(Icon.Lock, Ink.ink.copy(alpha = 0.6f), 16.dp)
-                        }
-                        Text(if (open) hat.label else "${hat.starsNeeded}★", color = Ink.ink, fontSize = 11.sp, maxLines = 1)
+            Hat.entries.chunked(6).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    row.forEach { hat ->
+                        val open = hat.unlocked(progress.rewardStars, progress.dailyBest)
+                        PickerCell(
+                            label = if (open) hat.label else hat.price,
+                            description = hat.label + if (open) "" else ", locked: ${hat.price}",
+                            open = open,
+                            chosen = progress.hat == hat.ordinal,
+                            onPick = { progress.edit { this.hat = hat.ordinal } },
+                            modifier = Modifier.weight(1f),
+                        ) { NomBadge(44.dp, hat) }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PlatePicker(progress: Progress) {
+    Card(Modifier.fillMaxWidth()) {
+        Column {
+            Text("Plate sets", color = Ink.ink, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                PlateStyle.entries.forEach { style ->
+                    val open = progress.rewardStars >= style.starsNeeded
+                    PickerCell(
+                        label = if (open) style.label else "${style.starsNeeded}★",
+                        description = "${style.label} plates" + if (open) "" else ", needs ${style.starsNeeded} stars",
+                        open = open,
+                        chosen = progress.plates == style.ordinal,
+                        onPick = { progress.edit { plates = style.ordinal } },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Canvas(Modifier.size(44.dp)) { drawPlate(Offset(size.width / 2, size.height / 2), size.minDimension, style.rim, style.face) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** One choice in the hat and plate pickers. Locked ones still show what they are. */
+@Composable
+private fun PickerCell(
+    label: String,
+    description: String,
+    open: Boolean,
+    chosen: Boolean,
+    onPick: () -> Unit,
+    modifier: Modifier = Modifier,
+    picture: @Composable () -> Unit,
+) {
+    Column(
+        modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (chosen) Ink.coral.copy(alpha = 0.3f) else Ink.paper)
+            .clickable(enabled = open, role = Role.Button, onClick = onPick)
+            .padding(vertical = 6.dp)
+            .semantics { contentDescription = description },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Box(Modifier.alpha(if (open) 1f else 0.4f)) { picture() }
+            if (!open) IconView(Icon.Lock, Ink.ink.copy(alpha = 0.7f), 16.dp)
+        }
+        Text(label, color = Ink.ink, fontSize = 11.sp, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
     }
 }

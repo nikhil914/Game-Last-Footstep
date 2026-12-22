@@ -65,8 +65,8 @@ fun DailyArchiveScreen(progress: Progress) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Column(Modifier.padding(4.dp)) {
                     Text(
-                        "Play any day you missed. Streak ${progress.dailyStreak} (best ${progress.dailyBest}). " +
-                            "Only today's plate counts for the streak.",
+                        "Play any day you missed. Best streak ${progress.dailyBest}. " +
+                            "Only today's plate counts for the streak. The week builds from an easy Monday to a big Sunday.",
                         color = Ink.inkSoft, fontSize = 14.sp,
                     )
                     Text("$cleared of ${days.size} cleared", color = Ink.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
@@ -124,19 +124,19 @@ fun EndlessCard(progress: Progress, onLocked: () -> Unit) {
                 color = Ink.inkSoft, fontSize = 14.sp,
             )
             if (progress.endlessNext > 0) {
-                Text("${progress.endlessNext} cleared", color = Ink.inkSoft, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("${progress.endlessNext} cleared · ${progress.endlessStars.sum()} stars", color = Ink.inkSoft, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
         }
         IconView(if (open) Icon.Play else Icon.Lock, Ink.ink, 22.dp)
     }
 }
 
-/** Builds the endless level off the UI thread (bigger boards take a moment to check), then plays it. */
+/** Builds a generated board off the UI thread (bigger ones take a moment to check), then shows [content] with it. */
 @Composable
-fun EndlessScreen(progress: Progress, index: Int) {
-    val level by produceState<Level?>(null, index) {
+fun BuiltBoard(key: Int, build: () -> Level, content: @Composable (Level) -> Unit) {
+    val level by produceState<Level?>(null, key) {
         delay(16)
-        value = withContext(Dispatchers.Default) { Endless.level(index) }
+        value = withContext(Dispatchers.Default) { build() }
     }
     val ready = level
     if (ready == null) {
@@ -144,13 +144,6 @@ fun EndlessScreen(progress: Progress, index: Int) {
             Text("Setting the table…", color = Ink.inkSoft, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         }
     } else {
-        GameScreen(
-            progress = progress,
-            levelIndex = null,
-            daily = null,
-            endless = index,
-            endlessLevel = ready,
-            onNext = { Nav.replace(Screen.Endless(index + 1)) },
-        )
+        content(ready)
     }
 }

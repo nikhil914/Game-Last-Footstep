@@ -1,19 +1,20 @@
 package com.lastfootstep.game
 
-/** What the player leaned on while clearing a level. Used for the star rating. */
-data class Attempt(val hints: Int = 0, val undos: Int = 0, val restarts: Int = 0)
+/** What the player leaned on while clearing a level. [full] counts the hints that showed the whole way. */
+data class Attempt(val hints: Int = 0, val undos: Int = 0, val restarts: Int = 0, val full: Int = 0) {
+    /** Straight through: no hint, no undo, no restart. Worth a badge, never needed for stars. */
+    val clean: Boolean get() = hints == 0 && undos == 0 && restarts == 0
+}
 
 /**
  * Star rules, shown to the player on the win sheet:
- *  1 star: cleared. 2 stars: cleared without a hint.
- *  3 stars: no hint, no restart, and only a few undos (exploring is fine, guessing is not).
+ *  3 stars: no hint. 2 stars: a hint or two on the way. 1 star: a full hint showed the route.
+ * Undo and restart are always free, so trying things out never costs a star.
  */
 object Stars {
-    fun undoAllowance(level: Level): Int = maxOf(2, level.size / 4)
-
-    fun of(level: Level, attempt: Attempt): Int = when {
-        attempt.hints > 0 -> 1
-        attempt.restarts > 0 || attempt.undos > undoAllowance(level) -> 2
+    fun of(attempt: Attempt): Int = when {
+        attempt.full > 0 -> 1
+        attempt.hints > 0 -> 2
         else -> 3
     }
 }
@@ -51,8 +52,8 @@ fun Game.lastGoodLength(): Int {
     return 1
 }
 
-/** Tiles not walked yet. On a loss these are the plates left behind. */
-fun Game.leftBehind(): List<Int> = (0 until level.size).filter { it !in path }
+/** Plates with food still on them. On a loss these are the ones left behind. */
+fun Game.leftBehind(): List<Int> = (0 until level.size).filter { servingsLeft(it) > 0 }
 
 /**
  * Plates that can no longer be eaten from here, found cheaply (no full search):
@@ -61,7 +62,7 @@ fun Game.leftBehind(): List<Int> = (0 until level.size).filter { it !in path }
  */
 fun Game.strandedTiles(): Set<Int> {
     if (status != Status.Playing) return emptySet()
-    val walked = path.toSet()
+    val left = IntArray(level.size) { servingsLeft(it) }
     val out = HashSet<Int>()
     val seen = BooleanArray(level.size)
     val stack = ArrayDeque<Int>()
@@ -69,17 +70,14 @@ fun Game.strandedTiles(): Set<Int> {
     seen[current] = true
     while (stack.isNotEmpty()) {
         val v = stack.removeLast()
-        for (u in level.neighbors[v]) if (u !in walked && !seen[u]) {
+        for (u in level.neighbors[v]) if (left[u] > 0 && !seen[u]) {
             seen[u] = true
             stack += u
         }
     }
-    for (u in 0 until level.size) if (u !in walked && !seen[u]) out += u
     for (u in 0 until level.size) {
-        if (u in walked || u == level.exit) continue
-        val open = level.neighbors[u].count { it !in walked || it == current }
-        if (open <= 1) out += u
+        if (left[u] == 0 || u == current) continue
+        if (!seen[u] || (u != level.exit && level.waysLeft(u, left, current) < 2)) out += u
     }
-    if (level.exit !in walked && !seen[level.exit]) out += level.exit
     return out
 }

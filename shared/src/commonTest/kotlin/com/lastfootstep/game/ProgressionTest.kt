@@ -1,5 +1,7 @@
 package com.lastfootstep.game
 
+import com.lastfootstep.ui.Rewards
+import com.lastfootstep.ui.character.Hat
 import com.lastfootstep.ui.food.Food
 import com.lastfootstep.ui.theme.Worlds
 import kotlin.test.Test
@@ -11,12 +13,23 @@ class ProgressionTest {
 
     @Test
     fun starsFollowTheRules() {
-        val level = Levels.all[10]
-        assertEquals(3, Stars.of(level, Attempt()))
-        assertEquals(3, Stars.of(level, Attempt(undos = Stars.undoAllowance(level))))
-        assertEquals(2, Stars.of(level, Attempt(undos = Stars.undoAllowance(level) + 1)))
-        assertEquals(2, Stars.of(level, Attempt(restarts = 1)))
-        assertEquals(1, Stars.of(level, Attempt(hints = 1)))
+        assertEquals(3, Stars.of(Attempt()))
+        assertEquals(3, Stars.of(Attempt(undos = 40, restarts = 5)))
+        assertEquals(2, Stars.of(Attempt(hints = 2)))
+        assertEquals(1, Stars.of(Attempt(hints = 1, full = 1)))
+        assertTrue(Attempt().clean)
+        assertFalse(Attempt(undos = 1).clean)
+        assertFalse(Attempt(restarts = 1).clean)
+    }
+
+    @Test
+    fun rewardsRunToTheLastStar() {
+        assertTrue(Hat.GoldenToque.unlocked(stars = 300, bestStreak = 0))
+        assertFalse(Hat.GoldenToque.unlocked(stars = 299, bestStreak = 200))
+        assertFalse(Hat.Leaf.unlocked(stars = 300, bestStreak = 6))
+        assertTrue(Hat.Leaf.unlocked(stars = 0, bestStreak = 7))
+        assertEquals(setOf("Chef hat"), Rewards.open(stars = 15, bestStreak = 0))
+        assertEquals(setOf("Gold plates"), Rewards.open(270, 0) - Rewards.open(269, 0))
     }
 
     @Test
@@ -80,6 +93,23 @@ class ProgressionTest {
     }
 
     @Test
+    fun oldDailiesKeepTheirBoards() {
+        // Players hold stars for these, so the boards must never change.
+        assertEquals(463859677, (Daily.firstDay until Daily.firstRhythmDay).map { Daily.level(it).rows }.hashCode())
+    }
+
+    @Test
+    fun theWeekBuildsUpToSunday() {
+        assertEquals(Daily.Rhythm.Monday, Daily.rhythm(Daily.firstRhythmDay))
+        assertEquals(null, Daily.label(Daily.firstRhythmDay - 1))
+        for (week in 0 until 3) {
+            val days = (0 until 7).map { Daily.level(Daily.firstRhythmDay + week * 7 + it) }
+            days.forEach { assertEquals(it.steps, Solver.solveFrom(it)?.size) }
+            assertTrue(days.last().steps > days.first().steps * 2)
+        }
+    }
+
+    @Test
     fun dailyDatesRoundTripAndShareTextHidesTheRoute() {
         for (day in Daily.firstDay - 400 until Daily.firstDay + 800) {
             val (y, m, d) = Daily.date(day)
@@ -99,7 +129,7 @@ class ProgressionTest {
             val a = Endless.level(n)
             assertEquals(a.rows, Endless.level(n).rows)
             val route = Solver.solveFrom(a)
-            assertTrue(route != null && route.size == a.size, "endless $n unsolvable")
+            assertTrue(route != null && route.size == a.steps, "endless $n unsolvable")
             assertTrue(a.size >= 28, "endless $n too small: ${a.size}")
         }
         assertTrue(Endless.level(60).size > Endless.level(0).size - 10)

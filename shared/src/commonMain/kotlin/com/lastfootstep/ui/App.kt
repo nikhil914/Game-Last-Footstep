@@ -21,6 +21,8 @@ import com.lastfootstep.data.Progress
 import com.lastfootstep.data.Sfx
 import com.lastfootstep.game.Attempt
 import com.lastfootstep.game.Daily
+import com.lastfootstep.game.Endless
+import com.lastfootstep.game.FriendBoards
 import com.lastfootstep.game.Specials
 import com.lastfootstep.game.Levels
 import com.lastfootstep.ui.theme.Ink
@@ -36,6 +38,8 @@ sealed interface Screen {
     data object Pantry : Screen
     data object SpecialsList : Screen
     data class Special(val index: Int) : Screen
+    data object FriendTable : Screen
+    data class Friend(val play: FriendPlay) : Screen
 }
 
 /** An unfinished walk, set aside while the settings screen covers the board. */
@@ -62,6 +66,15 @@ object Nav {
     }
 
     private var paused: PausedWalk? = null
+
+    /** Straight to a daily plate, for the home screen widget. Back leads to the map. */
+    fun openDaily(day: Int) {
+        val target = listOf(Screen.Map, Screen.DailyPlate(day))
+        if (stack == target) return
+        paused = null
+        confirmExit = false
+        stack = target
+    }
 
     /** Opens settings on top of a level. The level leaves the screen meanwhile, so its walk is kept here. */
     fun openSettings(walk: PausedWalk?) {
@@ -131,6 +144,7 @@ fun App() {
                         is Screen.Special -> it.index
                         is Screen.DailyPlate -> it.day
                         is Screen.Endless -> it.index
+                        is Screen.Friend -> it.play.board.seed
                         else -> ""
                     }
                 },
@@ -145,10 +159,25 @@ fun App() {
                     )
                     is Screen.DailyPlate -> {
                         val (y, m, d) = remember(screen.day) { Daily.date(screen.day) }
-                        GameScreen(progress = progress, levelIndex = null, daily = DailyDate(screen.day, y, m, d), onNext = { Nav.back() })
+                        BuiltBoard(screen.day, { Daily.level(screen.day) }) { level ->
+                            GameScreen(progress = progress, levelIndex = null, daily = DailyDate(screen.day, y, m, d), built = level, onNext = { Nav.back() })
+                        }
                     }
                     Screen.DailyArchive -> DailyArchiveScreen(progress)
-                    is Screen.Endless -> EndlessScreen(progress, screen.index)
+                    is Screen.Endless -> BuiltBoard(screen.index, { Endless.level(screen.index) }) { level ->
+                        GameScreen(
+                            progress = progress,
+                            levelIndex = null,
+                            daily = null,
+                            endless = screen.index,
+                            built = level,
+                            onNext = { Nav.replace(Screen.Endless(screen.index + 1)) },
+                        )
+                    }
+                    Screen.FriendTable -> FriendTableScreen()
+                    is Screen.Friend -> BuiltBoard(screen.play.board.seed, { FriendBoards.level(screen.play.board.seed) }) { level ->
+                        GameScreen(progress = progress, levelIndex = null, daily = null, friend = screen.play, built = level, onNext = { Nav.back() })
+                    }
                     Screen.Settings -> SettingsScreen(progress)
                     Screen.Pantry -> PantryScreen(progress)
                     Screen.SpecialsList -> SpecialsScreen(progress)

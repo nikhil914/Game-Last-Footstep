@@ -2,7 +2,7 @@ package com.lastfootstep.game
 
 /**
  * Brute-force solver. A level is a Hamiltonian path problem on a grid graph:
- * visit every tile exactly once, starting at the start tile and ending on the exit.
+ * eat every serving, starting at the start tile and ending on the exit.
  */
 object Solver {
 
@@ -11,16 +11,16 @@ object Solver {
 
     /**
      * Grid graphs are bipartite, so a route alternates colours.
-     * With an even tile count the route must start and end on different colours and the colours must be balanced.
-     * With an odd count it starts and ends on the majority colour, which has exactly one more tile.
+     * With an even number of steps the route must start and end on different colours and the colours must be balanced.
+     * With an odd number it starts and ends on the majority colour, which has exactly one more step.
      * Failing this means the level is impossible; passing it does not prove the level is possible.
      */
     fun parityOk(level: Level): Boolean {
-        val c0 = level.tiles.count { colour(it) == 0 }
-        val c1 = level.size - c0
+        val c0 = level.tiles.indices.sumOf { if (colour(level.tiles[it]) == 0) level.servings[it] else 0 }
+        val c1 = level.steps - c0
         val cs = colour(level.tiles[level.start])
         val ce = colour(level.tiles[level.exit])
-        return if (level.size % 2 == 0) {
+        return if (level.steps % 2 == 0) {
             cs != ce && c0 == c1
         } else {
             val majority = if (c0 > c1) 0 else 1
@@ -33,33 +33,12 @@ object Solver {
      * Returns the full route including [path], or null when no route leaves nothing behind.
      */
     fun solveFrom(level: Level, path: List<Int> = listOf(level.start)): List<Int>? {
-        val visited = BooleanArray(level.size)
-        path.forEach { visited[it] = true }
-        val route = path.toMutableList()
-        return if (search(level, visited, route, path.size)) route else null
+        val s = Search(level, path)
+        return if (s.first(path.getOrElse(path.size - 2) { -1 }, path.last())) s.route else null
     }
 
     /** Counts complete routes from the start, stopping at [limit]. */
-    fun countSolutions(level: Level, limit: Int = 1000): Int {
-        val visited = BooleanArray(level.size)
-        visited[level.start] = true
-        var count = 0
-        fun dfs(v: Int, depth: Int) {
-            if (count >= limit) return
-            if (v == level.exit) {
-                if (depth == level.size) count++
-                return
-            }
-            if (!stillPossible(level, visited, v)) return
-            for (u in level.neighbors[v]) if (!visited[u]) {
-                visited[u] = true
-                dfs(u, depth + 1)
-                visited[u] = false
-            }
-        }
-        dfs(level.start, 1)
-        return count
-    }
+    fun countSolutions(level: Level, limit: Int = 1000): Int = Search(level, listOf(level.start)).count(limit, Int.MAX_VALUE).routes
 
     /**
      * Like [countSolutions], but gives up after [budget] search steps and returns null,
@@ -70,67 +49,86 @@ object Solver {
     /** Routes found (up to a limit) and search steps used. More steps on a one-route board = more dead ends to rule out. */
     data class Work(val routes: Int, val steps: Int)
 
-    fun searchWithin(level: Level, limit: Int, budget: Int): Work? {
-        val visited = BooleanArray(level.size)
-        visited[level.start] = true
-        var count = 0
-        var steps = 0
-        fun dfs(v: Int, depth: Int) {
-            if (count >= limit || steps > budget) return
+    fun searchWithin(level: Level, limit: Int, budget: Int): Work? =
+        Search(level, listOf(level.start)).count(limit, budget).takeIf { it.steps <= budget || it.routes >= limit }
+
+    private class Search(val level: Level, path: List<Int>) {
+        val left = level.servings.copyOf().also { l -> path.forEach { l[it]-- } }
+        val route = path.toMutableList()
+        private var eaten = path.count { level.course[it] > 0 }
+        private var routes = 0
+        private var steps = 0
+        private val seen = BooleanArray(level.size)
+        private val stack = IntArray(level.size)
+
+        private fun enter(u: Int) {
+            left[u]--
+            if (level.course[u] > 0) eaten++
+            route += u
+        }
+
+        private fun leave(u: Int) {
+            left[u]++
+            if (level.course[u] > 0) eaten--
+            route.removeAt(route.lastIndex)
+        }
+
+        fun first(prev: Int, v: Int): Boolean {
+            if (v == level.exit) return route.size == level.steps
+            if (!stillPossible(v)) return false
+            level.forEachStep(prev, v, left, eaten) { u ->
+                enter(u)
+                if (first(v, u)) return true
+                leave(u)
+            }
+            return false
+        }
+
+        fun count(limit: Int, budget: Int): Work {
+            walk(-1, level.start, limit, budget)
+            return Work(routes, steps)
+        }
+
+        private fun walk(prev: Int, v: Int, limit: Int, budget: Int) {
+            if (routes >= limit || steps > budget) return
             steps++
             if (v == level.exit) {
-                if (depth == level.size) count++
+                if (route.size == level.steps) routes++
                 return
             }
-            if (!stillPossible(level, visited, v)) return
-            for (u in level.neighbors[v]) if (!visited[u]) {
-                visited[u] = true
-                dfs(u, depth + 1)
-                visited[u] = false
+            if (!stillPossible(v)) return
+            level.forEachStep(prev, v, left, eaten) { u ->
+                enter(u)
+                walk(v, u, limit, budget)
+                leave(u)
             }
         }
-        dfs(level.start, 1)
-        return if (steps > budget && count < limit) null else Work(count, steps)
-    }
 
-    private fun search(level: Level, visited: BooleanArray, route: MutableList<Int>, depth: Int): Boolean {
-        val v = route.last()
-        if (v == level.exit) return depth == level.size
-        if (!stillPossible(level, visited, v)) return false
-        for (u in level.neighbors[v]) if (!visited[u]) {
-            visited[u] = true
-            route += u
-            if (search(level, visited, route, depth + 1)) return true
-            route.removeAt(route.lastIndex)
-            visited[u] = false
-        }
-        return false
-    }
-
-    /**
-     * Pruning, standing on tile [from]:
-     *  - every unvisited tile must still be connected to [from];
-     *  - no unvisited tile other than the exit may be a dead end (one way in, no way out).
-     */
-    private fun stillPossible(level: Level, visited: BooleanArray, from: Int): Boolean {
-        for (u in 0 until level.size) {
-            if (visited[u] || u == level.exit) continue
-            val open = level.neighbors[u].count { !visited[it] || it == from }
-            if (open <= 1) return false
-        }
-        val seen = BooleanArray(level.size)
-        val stack = ArrayDeque<Int>()
-        stack += from
-        seen[from] = true
-        var reached = 0
-        while (stack.isNotEmpty()) {
-            val v = stack.removeLast()
-            for (u in level.neighbors[v]) if (!visited[u] && !seen[u]) {
-                seen[u] = true
-                reached++
-                stack += u
+        /**
+         * Pruning, standing on tile [from]:
+         *  - every tile with servings left must still be connected to [from];
+         *  - none of them other than the exit may be a dead end (one way in, no way out).
+         */
+        private fun stillPossible(from: Int): Boolean {
+            var todo = 0
+            for (u in 0 until level.size) {
+                seen[u] = false
+                if (left[u] == 0) continue
+                if (u != from) todo++
+                if (u != level.exit && u != from && level.waysLeft(u, left, from) < 2) return false
             }
+            var top = 0
+            stack[top++] = from
+            seen[from] = true
+            var reached = 0
+            while (top > 0) {
+                for (u in level.neighbors[stack[--top]]) if (left[u] > 0 && !seen[u]) {
+                    seen[u] = true
+                    reached++
+                    stack[top++] = u
+                }
+            }
+            return reached == todo
         }
-        return reached == visited.count { !it }
     }
 }

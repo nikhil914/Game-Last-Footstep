@@ -4,6 +4,7 @@ import kotlin.random.Random
 
 /**
  * "More plates": generated levels after level 100, endless and the same for every player.
+ * Every other board brings special plates; the rest are plain.
  * Built like the daily plate but larger, growing with the level number. Among the candidates it keeps a
  * one-route board that takes the solver the most work to settle (more tempting dead ends), else the one with
  * the fewest routes. Boards whose route count can't be settled quickly are skipped.
@@ -16,7 +17,23 @@ object Endless {
     private const val ROUTE_LIMIT = 12
     private const val BUDGET = 200_000
 
-    fun level(n: Int): Level {
+    fun level(n: Int): Level = if (n % 2 == 1) twisted(n) else plain(n)
+
+    private fun twisted(n: Int): Level {
+        val grow = (n / 10).coerceAtMost(2)
+        val base = Boards.Spec(6 + grow / 2, 7 + (grow + 1) / 2, 6)
+        val spec = when (n / 2 % 5) {
+            0 -> base.copy(numbers = 4)
+            1 -> base.copy(oneWay = 7)
+            2 -> base.copy(ice = 8)
+            3 -> base.copy(doubles = 3, numbers = 4)
+            else -> base.copy(numbers = 3, oneWay = 3, ice = 3, doubles = 1)
+        }
+        val number = FIRST_NUMBER + n
+        return Boards.pick(spec, effort = 4_000, candidates = 60, rnd = Random(n * 104_729L + 47), number = number, name = "Plate $number")
+    }
+
+    private fun plain(n: Int): Level {
         val rnd = Random(n * 104_729L + 31)
         val grow = (n / 10).coerceAtMost(5)
         val number = FIRST_NUMBER + n

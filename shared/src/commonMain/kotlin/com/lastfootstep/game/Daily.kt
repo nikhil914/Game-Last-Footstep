@@ -22,7 +22,9 @@ object Daily {
         return era * 146097 + doe - 719468
     }
 
-    fun level(day: Int): Level {
+    fun level(day: Int): Level = if (day < firstRhythmDay) classicLevel(day) else weekLevel(day)
+
+    private fun classicLevel(day: Int): Level {
         val rnd = Random(day * 7919L + 17)
         var best: Level? = null
         var bestRoutes = Int.MAX_VALUE
@@ -35,6 +37,28 @@ object Daily {
             }
         }
         return best ?: candidate(day, Random(day.toLong()))
+    }
+
+    /** The week builds from an easy Monday to a big Sunday. Index 0 is Monday. */
+    enum class Rhythm(val label: String, internal val spec: Boards.Spec, internal val effort: Int) {
+        Monday("Easy", Boards.Spec(4, 5, 8), 30),
+        Tuesday("Easy", Boards.Spec(5, 5, 14, numbers = 2), 45),
+        Wednesday("Medium", Boards.Spec(5, 5, 6, oneWay = 3), 90),
+        Thursday("Medium", Boards.Spec(5, 6, 10, numbers = 3), 180),
+        Friday("Tricky", Boards.Spec(5, 6, 6, ice = 5), 350),
+        Saturday("Hard", Boards.Spec(6, 6, 6, numbers = 3, doubles = 2), 900),
+        Sunday("Big Sunday", Boards.Spec(7, 7, 6, numbers = 3, oneWay = 3, ice = 3), 2500),
+    }
+
+    /** Day 0 (1970-01-01) was a Thursday. */
+    fun rhythm(day: Int): Rhythm = Rhythm.entries[(day + 3).mod(7)]
+
+    /** Difficulty label for the map card, or null for plates from before the weekly rhythm. */
+    fun label(day: Int): String? = if (day < firstRhythmDay) null else rhythm(day).label
+
+    private fun weekLevel(day: Int): Level {
+        val r = rhythm(day)
+        return Boards.pick(r.spec, r.effort, candidates = 60, rnd = Random(day * 7919L + 29), number = DAILY_NUMBER, name = "Daily plate", loose = if (r <= Rhythm.Tuesday) 3 else 1)
     }
 
     private const val CANDIDATES = 6
@@ -75,6 +99,12 @@ object Daily {
     /** Day of Daily #1. Shared numbers ("Daily #12") count from here. */
     val firstDay: Int = dayNumber(2026, 12, 1)
 
+    /**
+     * First Monday with the weekly rhythm. Earlier plates keep the old generator, so the archive
+     * still shows the boards players earned their stars on.
+     */
+    val firstRhythmDay: Int = dayNumber(2026, 12, 28)
+
     fun number(day: Int): Int = day - firstDay + 1
 
     /** Calendar date (year, month, day) for a day number; inverse of [dayNumber]. */
@@ -103,8 +133,8 @@ object Daily {
                     when (c) {
                         'S' -> "🥟"
                         'E' -> "🍰"
-                        '#' -> "🟧"
-                        else -> "⬜"
+                        '.' -> "⬜"
+                        else -> "🟧"
                     },
                 )
             }

@@ -14,7 +14,7 @@ class LevelsTest {
         for (level in Levels.all) {
             assertTrue(Solver.parityOk(level), "Level ${level.number} fails the parity check")
             val route = assertNotNull(Solver.solveFrom(level), "Level ${level.number} has no solution")
-            assertEquals(level.size, route.size)
+            assertEquals(level.steps, route.size)
             assertEquals(level.size, route.toSet().size)
             assertEquals(level.exit, route.last())
             route.zipWithNext().forEach { (a, b) -> assertTrue(b in level.neighbors[a]) }
@@ -23,20 +23,21 @@ class LevelsTest {
 
     @Test
     fun solutionCountsMatchTheDesign() {
-        val expected = listOf(
-            1, 1, 1, 2, 1, 1, 1, 2, 2,
-            1, 1, 1, 2, 2, 1, 1, 1, 1, 1,
-            1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-            1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-            1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-            1,
-            1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-            1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-            1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-            1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-            1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-        )
+        // Two routes on a few early rooms, and on 71-72, whose loop can be walked either way round.
+        val two = setOf(4, 8, 9, 13, 14, 71, 72)
+        val expected = Levels.all.map { if (it.number in two) 2 else 1 }
         assertEquals(expected, Levels.all.map { Solver.countSolutions(it) })
+    }
+
+    @Test
+    fun boardsAreAllDifferentAndEachPlateHasItsWorld() {
+        assertEquals(Levels.all.size, Levels.all.map { it.rows }.toSet().size)
+        fun twists(range: IntRange) = range.map { Levels.all[it - 1].twists }
+        assertTrue(twists(17..24).all { it == setOf(Twist.Numbers) })
+        assertTrue(twists(30..39).all { it == setOf(Twist.OneWay) })
+        assertTrue(twists(51..60).all { it == setOf(Twist.Ice) })
+        assertTrue(twists(71..80).all { Twist.Double in it })
+        assertTrue(twists(91..99).all { it.size == 4 })
     }
 
     @Test

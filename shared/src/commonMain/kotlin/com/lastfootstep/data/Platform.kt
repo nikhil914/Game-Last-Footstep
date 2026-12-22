@@ -31,6 +31,12 @@ object PlatformHooks {
     /** True when a Play update has finished downloading and only needs a restart to install. */
     var updateReady by mutableStateOf(false)
 
+    /** Called after progress is saved, so a home screen widget can redraw. */
+    var progressSaved: (() -> Unit)? = null
+
+    /** Asks the launcher to add the daily widget. Null where the launcher can't. */
+    var pinWidget: (() -> Unit)? = null
+
     /** Restarts the app into the downloaded update. */
     var installUpdate: (() -> Unit)? = null
 }
