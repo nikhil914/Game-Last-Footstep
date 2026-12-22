@@ -364,6 +364,6 @@ private fun PickerCell(
             Box(Modifier.alpha(if (open) 1f else 0.4f)) { picture() }
             if (!open) IconView(Icon.Lock, Ink.ink.copy(alpha = 0.7f), 16.dp)
         }
-        Text(label, color = Ink.ink, fontSize = 11.sp, maxLines = 1)
+        Text(label, color = Ink.ink, fontSize = 11.sp, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
     }
 }

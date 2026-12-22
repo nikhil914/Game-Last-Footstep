@@ -27,16 +27,16 @@ enum class Hat(val label: String, val starsNeeded: Int, val streakNeeded: Int = 
     Crown("Crown", 140),
     Beanie("Beanie", 190),
     TopHat("Top hat", 240),
-    GoldenToque("Golden toque", 300),
-    Leaf("Lucky leaf", 0, streakNeeded = 7),
+    GoldenToque("Toque", 300),
+    Leaf("Leaf", 0, streakNeeded = 7),
     Candle("Candle", 0, streakNeeded = 30),
     Comet("Comet", 0, streakNeeded = 100),
     ;
 
     fun unlocked(stars: Int, bestStreak: Int): Boolean = stars >= starsNeeded && bestStreak >= streakNeeded
 
-    /** Short label for a locked hat, e.g. "190★" or "7 days". */
-    val price: String get() = if (streakNeeded > 0) "$streakNeeded days" else "$starsNeeded★"
+    /** Short label for a locked hat, e.g. "190★" or "7 day" (streak). */
+    val price: String get() = if (streakNeeded > 0) "$streakNeeded day" else "$starsNeeded★"
 }
 
 data class NomPose(

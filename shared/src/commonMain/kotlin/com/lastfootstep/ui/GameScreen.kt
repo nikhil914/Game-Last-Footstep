@@ -679,7 +679,7 @@ fun GameScreen(
                 title = "Leave this table?",
                 body = if (game.path.size > 1) "Your walk is saved. Come back any time and carry on from here." else "You haven't started this one yet.",
                 confirmLabel = "Leave",
-                cancelLabel = "Keep playing",
+                cancelLabel = "Stay",
                 onConfirm = {
                     confirmLeave = false
                     Nav.back()
