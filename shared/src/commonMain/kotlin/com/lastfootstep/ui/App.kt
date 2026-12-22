@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import com.lastfootstep.data.PlatformHooks
 import com.lastfootstep.data.Progress
 import com.lastfootstep.data.Sfx
+import com.lastfootstep.game.Attempt
 import com.lastfootstep.game.Daily
 import com.lastfootstep.game.Specials
 import com.lastfootstep.game.Levels
@@ -37,6 +38,18 @@ sealed interface Screen {
     data class Special(val index: Int) : Screen
 }
 
+/** An unfinished walk, set aside while the settings screen covers the board. */
+data class PausedWalk(
+    val path: List<Int>,
+    val attempt: Attempt,
+    val fails: Int = 0,
+    val hintTile: Int? = null,
+    val hintGlow: Set<Int> = emptySet(),
+    val hintTrail: List<Int> = emptyList(),
+    val note: String? = null,
+    val showLesson: Boolean = true,
+)
+
 /** App navigation: a small back stack. Android's back button calls [back]. */
 object Nav {
     var stack by mutableStateOf(listOf<Screen>(Screen.Map))
@@ -48,11 +61,25 @@ object Nav {
         stack = stack + s
     }
 
+    private var paused: PausedWalk? = null
+
+    /** Opens settings on top of a level. The level leaves the screen meanwhile, so its walk is kept here. */
+    fun openSettings(walk: PausedWalk?) {
+        paused = walk
+        go(Screen.Settings)
+    }
+
+    /** The walk to carry on with after settings, handed out once. */
+    fun takePaused(): PausedWalk? = paused.also { paused = null }
+
     fun replace(s: Screen) {
+        paused = null
         stack = stack.dropLast(1) + s
     }
 
     fun back() {
+        // Leaving the level itself drops its walk; coming back from settings doesn't.
+        if (current != Screen.Settings) paused = null
         if (stack.size > 1) stack = stack.dropLast(1)
     }
 

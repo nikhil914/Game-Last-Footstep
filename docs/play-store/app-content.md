@@ -4,7 +4,7 @@ Answers for Play Console > Policy > App content. Re-check them if the game ever 
 
 ## Privacy policy
 
-https://github.com/nikhil914/game-last-footstep/blob/main/docs/privacy-policy.md
+https://nikhil914.github.io/last-footstep/privacy/
 
 ## Ads
 
@@ -44,7 +44,7 @@ Why not include under 13: picking any under-13 age group puts the app under the 
 - Is all user data encrypted in transit? Not applicable (nothing is sent). If the console still asks, answer No and it will be shown as "No data collected".
 - Do you provide a way for users to request that their data is deleted? Not applicable. Progress is local only and is deleted by uninstalling or clearing storage.
 
-Basis: the Android manifest requests no permissions (not even internet), and there is no analytics, ads or crash reporting SDK. Progress is saved in local storage on the device.
+Basis: the Android manifest requests no permissions (not even internet), and there is no analytics, ads or crash reporting SDK. The rating prompt and in-app updates are run by Google Play, and daily results are only shared when the player taps Share. Progress is saved in local storage on the device and may be included in the player's own Android backup.
 
 Result on the listing: "No data collected" and "No data shared with third parties".
 

@@ -126,18 +126,19 @@ fun GameScreen(
     }
     val isFirstLevel = levelIndex == 0
 
-    var game by remember(level) { mutableStateOf(Game(level)) }
-    var attempt by remember(level) { mutableStateOf(Attempt()) }
-    var hintTile by remember(level) { mutableStateOf<Int?>(null) }
-    var hintGlow by remember(level) { mutableStateOf<Set<Int>>(emptySet()) }
-    var hintTrail by remember(level) { mutableStateOf<List<Int>>(emptyList()) }
+    val resumed = remember(level) { Nav.takePaused() }
+    var game by remember(level) { mutableStateOf(if (resumed != null) Game(level, resumed.path) else Game(level)) }
+    var attempt by remember(level) { mutableStateOf(resumed?.attempt ?: Attempt()) }
+    var hintTile by remember(level) { mutableStateOf(resumed?.hintTile) }
+    var hintGlow by remember(level) { mutableStateOf(resumed?.hintGlow ?: emptySet()) }
+    var hintTrail by remember(level) { mutableStateOf(resumed?.hintTrail ?: emptyList()) }
     var pickHint by remember(level) { mutableStateOf(false) }
     var thinking by remember(level) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    var note by remember(level) { mutableStateOf<String?>(null) }
+    var note by remember(level) { mutableStateOf(resumed?.note) }
     var bonk by remember(level) { mutableIntStateOf(0) }
-    var fails by remember(level) { mutableIntStateOf(0) }
-    var showLesson by remember(level) { mutableStateOf(true) }
+    var fails by remember(level) { mutableIntStateOf(resumed?.fails ?: 0) }
+    var showLesson by remember(level) { mutableStateOf(resumed?.showLesson ?: true) }
     var result by remember(level) { mutableStateOf<WinResult?>(null) }
     var showHelp by remember { mutableStateOf(false) }
     var confirmLeave by remember(level) { mutableStateOf(false) }
@@ -365,6 +366,11 @@ fun GameScreen(
         }
     }
 
+    fun openSettings() {
+        val walk = PausedWalk(game.path, attempt, fails, hintTile, hintGlow, hintTrail, if (thinking) null else note, showLesson)
+        Nav.openSettings(if (result == null) walk else null)
+    }
+
     // A stray back press mid-level asks first instead of throwing the walk away.
     DisposableEffect(Unit) {
         val interceptor: () -> Boolean = {
@@ -525,7 +531,7 @@ fun GameScreen(
                     ) { Text(chip, color = Ink.inkSoft, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
                     Spacer(Modifier.weight(1f))
                     SmallIconButton(Icon.Help, "How to play") { showHelp = true }
-                    SmallIconButton(Icon.Settings, "Settings") { Nav.go(Screen.Settings) }
+                    SmallIconButton(Icon.Settings, "Settings") { openSettings() }
                 }
                 Text(
                     title, color = Ink.ink, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center,
