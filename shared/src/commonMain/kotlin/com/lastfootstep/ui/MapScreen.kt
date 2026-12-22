@@ -48,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.lastfootstep.data.DailyStatus
 import com.lastfootstep.data.Progress
 import com.lastfootstep.data.Sfx
 import com.lastfootstep.data.today
@@ -131,6 +132,7 @@ fun MapScreen(progress: Progress) {
                         is MapItem.Node -> LevelNode(
                             index = it.index,
                             stars = progress.stars[it.index],
+                            clean = it.index in progress.cleanRuns,
                             unlocked = unlocked[it.index],
                             isCurrent = it.index == current,
                             hat = hat,
@@ -167,8 +169,8 @@ fun MapScreen(progress: Progress) {
 
 @Composable
 private fun DailyCard(progress: Progress, todayNumber: Int, onOpen: () -> Unit) {
-    val done = progress.dailyLastDay == todayNumber
-    val streakAlive = progress.dailyLastDay >= todayNumber - 1
+    val status = DailyStatus.of(progress.dailyLastDay, progress.dailyStreak, progress.dailyFreezeWeek, todayNumber)
+    val done = status.done
     Row(
         Modifier
             .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -184,11 +186,11 @@ private fun DailyCard(progress: Progress, todayNumber: Int, onOpen: () -> Unit) 
         FoodBadge(Food.levelFoods[todayNumber.mod(Food.levelFoods.size)], 52.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text("Daily plate", color = Ink.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("Daily plate" + (Daily.label(todayNumber)?.let { " · $it" } ?: ""), color = Ink.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             Text(
                 when {
                     done -> "Done today. Streak ${progress.dailyStreak}. New table tomorrow."
-                    streakAlive && progress.dailyStreak > 0 -> "Keep your ${progress.dailyStreak}-day streak going. +1 hint."
+                    status.streak > 0 -> "Keep your ${status.streak}-day streak going. +1 hint."
                     else -> "A fresh table every day. +1 hint."
                 },
                 color = Ink.inkSoft, fontSize = 14.sp,
@@ -231,7 +233,7 @@ private val NodeHeight: Dp = 104.dp
 private val NodeSize: Dp = 70.dp
 
 @Composable
-private fun LevelNode(index: Int, stars: Int, unlocked: Boolean, isCurrent: Boolean, hat: Hat, first: Boolean, last: Boolean, onClick: () -> Unit) {
+private fun LevelNode(index: Int, stars: Int, clean: Boolean, unlocked: Boolean, isCurrent: Boolean, hat: Hat, first: Boolean, last: Boolean, onClick: () -> Unit) {
     val pulse = rememberInfiniteTransition()
     val ring by pulse.animateFloat(1f, 1.12f, infiniteRepeatable(tween(900), RepeatMode.Reverse))
     BoxWithConstraints(Modifier.widthIn(max = 520.dp).fillMaxWidth().height(NodeHeight)) {
@@ -265,7 +267,7 @@ private fun LevelNode(index: Int, stars: Int, unlocked: Boolean, isCurrent: Bool
                     .clickable(role = Role.Button, onClick = onClick)
                     .semantics {
                         contentDescription = "Level ${index + 1}, ${Levels.all[index].name}. " +
-                            if (!unlocked) "Locked." else if (stars > 0) "$stars stars." else "Not cleared."
+                            if (!unlocked) "Locked." else if (stars > 0) "$stars stars." + (if (clean) " Clean run." else "") else "Not cleared."
                     },
                 contentAlignment = Alignment.Center,
             ) {
@@ -277,7 +279,7 @@ private fun LevelNode(index: Int, stars: Int, unlocked: Boolean, isCurrent: Bool
         if (stars > 0) {
             Text(
                 "${index + 1}", color = Ink.ink, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.offset(x = x + NodeSize - 14.dp, y = 2.dp).clip(CircleShape).background(Ink.card).padding(horizontal = 6.dp, vertical = 1.dp),
+                modifier = Modifier.offset(x = x + NodeSize - 14.dp, y = 2.dp).clip(CircleShape).background(if (clean) Ink.gold else Ink.card).padding(horizontal = 6.dp, vertical = 1.dp),
             )
         }
         if (isCurrent) {

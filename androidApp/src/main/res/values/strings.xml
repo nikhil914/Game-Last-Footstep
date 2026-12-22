@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">Daily plate</string>
+    <string name="widget_description">Nom waits for today\'s plate and shows your streak.</string>
+    <string name="widget_waiting">Today\'s plate is ready</string>
+    <string name="widget_done">Clean plate today</string>
+    <string name="widget_streak">Streak: %1$d</string>
+    <string name="widget_no_streak">Start a streak</string>
+</resources>

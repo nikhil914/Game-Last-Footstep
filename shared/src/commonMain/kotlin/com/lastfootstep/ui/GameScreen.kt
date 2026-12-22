@@ -65,12 +65,15 @@ import kotlin.math.abs
 import androidx.compose.ui.unit.sp
 import com.lastfootstep.data.PlatformHooks
 import com.lastfootstep.data.Progress
+import com.lastfootstep.data.SavedWalk
 import com.lastfootstep.data.Sfx
 import com.lastfootstep.data.today
 import com.lastfootstep.game.Attempt
 import com.lastfootstep.game.Daily
 import com.lastfootstep.game.Specials
 import com.lastfootstep.game.Dir
+import com.lastfootstep.game.FriendBoard
+import com.lastfootstep.game.FriendBoards
 import com.lastfootstep.game.Game
 import com.lastfootstep.game.HintTier
 import com.lastfootstep.game.Hints
@@ -78,12 +81,15 @@ import com.lastfootstep.game.Level
 import com.lastfootstep.game.Levels
 import com.lastfootstep.game.Stars
 import com.lastfootstep.game.Status
+import com.lastfootstep.game.Twist
 import com.lastfootstep.game.lastGoodLength
 import com.lastfootstep.game.leftBehind
 import com.lastfootstep.game.strandedTiles
+import com.lastfootstep.ui.board.TwistBadge
 import com.lastfootstep.ui.character.Hat
 import com.lastfootstep.ui.food.Food
 import com.lastfootstep.ui.theme.Ink
+import com.lastfootstep.ui.theme.PlateStyle
 import com.lastfootstep.ui.theme.Worlds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -92,7 +98,22 @@ import kotlinx.coroutines.withContext
 
 data class DailyDate(val day: Int, val year: Int, val month: Int, val dayOfMonth: Int)
 
-private class WinResult(val stars: Int, val newFood: Boolean, val bonusHints: Int, val worldDone: Boolean, val streak: Int, val share: String? = null)
+private class WinResult(
+    val stars: Int,
+    val newFood: Boolean = false,
+    val bonusHints: Int = 0,
+    val worldDone: Boolean = false,
+    val streak: Int = 0,
+    val share: String? = null,
+    val clean: Boolean = false,
+    val unlocked: List<String> = emptyList(),
+    /** How the player did against the friend who sent the board. */
+    val versus: String? = null,
+    val offerWidget: Boolean = false,
+)
+
+/** A friend board, and the result to beat unless the player made it. */
+data class FriendPlay(val board: FriendBoard, val mine: Boolean)
 
 @Composable
 fun GameScreen(
@@ -101,18 +122,26 @@ fun GameScreen(
     daily: DailyDate?,
     special: Int? = null,
     endless: Int? = null,
-    endlessLevel: Level? = null,
+    friend: FriendPlay? = null,
+    built: Level? = null,
     onNext: () -> Unit,
 ) {
-    val level = remember(levelIndex, daily, special, endlessLevel) {
+    val level = remember(levelIndex, special, built) {
         when {
-            endlessLevel != null -> endlessLevel
-            daily != null -> Daily.level(daily.day)
+            built != null -> built
             special != null -> Specials.all[special]
             else -> Levels.all[levelIndex ?: 0]
         }
     }
+    val boardKey = when {
+        endless != null -> "E$endless"
+        friend != null -> "F${friend.board.seed}"
+        daily != null -> "D${daily.day}"
+        special != null -> "S$special"
+        else -> "L${levelIndex ?: 0}"
+    }
     val food = when {
+        friend != null -> Food.levelFoods[friend.board.seed.mod(Food.levelFoods.size)]
         endless != null -> Food.levelFoods[(endless * 17 + 11).mod(Food.levelFoods.size)]
         daily != null -> Food.levelFoods[daily.day.mod(Food.levelFoods.size)]
         special != null -> Food.levelFoods[(special * 5 + 2).mod(Food.levelFoods.size)]
@@ -121,12 +150,16 @@ fun GameScreen(
     val world = when {
         endless != null -> Worlds.all[Worlds.all.size - 5 + (endless / 10) % 5]
         daily != null -> Worlds.daily
-        special != null -> Worlds.specials
+        special != null || friend != null -> Worlds.specials
         else -> Worlds.of(levelIndex ?: 0)
     }
     val isFirstLevel = levelIndex == 0
 
-    val resumed = remember(level) { Nav.takePaused() }
+    val resumed = remember(level) {
+        Nav.takePaused() ?: progress.walkOn(boardKey, level)?.let {
+            PausedWalk(it.path, it.attempt, it.fails, note = "Picked up where you left off.", showLesson = false)
+        }
+    }
     var game by remember(level) { mutableStateOf(if (resumed != null) Game(level, resumed.path) else Game(level)) }
     var attempt by remember(level) { mutableStateOf(resumed?.attempt ?: Attempt()) }
     var hintTile by remember(level) { mutableStateOf(resumed?.hintTile) }
@@ -154,8 +187,8 @@ fun GameScreen(
         if (progress.haptics) haptic.performHapticFeedback(t)
     }
 
-    fun onWin(g: Game) {
-        val stars = Stars.of(level, attempt)
+    fun score(): WinResult {
+        val stars = Stars.of(attempt)
         if (daily != null) {
             val isToday = daily.day == today().let { (y, m, d) -> Daily.dayNumber(y, m, d) }
             val before = progress.dailyStars[daily.day] ?: 0
@@ -179,22 +212,32 @@ fun GameScreen(
             }
             val streak = if (isToday) progress.dailyStreak else 0
             val share = Daily.shareText(level, daily.day, stars, attempt, if (isToday) streak else null)
-            result = WinResult(stars, false, if (first) 1 else 0, false, streak, share)
-            return
+            // Offered once, when the daily has become a habit.
+            val offer = first && PlatformHooks.pinWidget != null && !progress.seen("widget") && progress.dailyStars.size >= 3
+            if (offer) progress.markSeen("widget")
+            return WinResult(stars, bonusHints = if (first) 1 else 0, streak = streak, share = share, offerWidget = offer)
         }
         if (endless != null) {
-            if (endless + 1 > progress.endlessNext) progress.edit { endlessNext = endless + 1 }
-            result = WinResult(stars, false, 0, false, 0)
+            progress.recordEndless(endless, stars)
             askReview = shouldAskReview(progress, stars)
-            return
+            return WinResult(stars)
+        }
+        if (friend != null) {
+            val versus = when {
+                friend.mine -> null
+                FriendBoards.beats(attempt, friend.board) -> "You beat your friend's ${FriendBoards.result(friend.board)}!"
+                FriendBoards.ties(attempt, friend.board) -> "A tie: you both took ${FriendBoards.result(friend.board)}."
+                else -> "Your friend still leads with ${FriendBoards.result(friend.board)}."
+            }
+            return WinResult(stars, share = FriendBoards.shareText(FriendBoard(friend.board.seed, attempt.undos, attempt.hints)), versus = versus)
         }
         if (special != null) {
             val best = progress.specialStars[special]
             if (stars > best) progress.edit { specialStars[special] = stars }
-            result = WinResult(stars, false, 0, false, 0)
-            return
+            return WinResult(stars)
         }
-        val idx = levelIndex ?: return
+        val idx = levelIndex ?: 0
+        if (attempt.clean) progress.recordClean(idx)
         val w = Worlds.of(idx)
         val worldWasDone = w.levels.all { progress.stars[it] > 0 }
         val newFood = progress.stars[idx] == 0
@@ -204,22 +247,40 @@ fun GameScreen(
             progress.addHints(2)
             bonus += 2
         }
-        result = WinResult(stars, newFood, bonus, worldDone, 0)
         askReview = shouldAskReview(progress, stars)
+        return WinResult(stars, newFood, bonus, worldDone)
+    }
+
+    fun onWin() {
+        val before = Rewards.open(progress)
+        val r = score()
+        result = WinResult(
+            r.stars, r.newFood, r.bonusHints, r.worldDone, r.streak, r.share,
+            clean = attempt.clean,
+            unlocked = (Rewards.open(progress) - before).toList(),
+            versus = r.versus,
+            offerWidget = r.offerWidget,
+        )
+    }
+
+    fun keepWalk() {
+        val open = game.status != Status.Won
+        progress.saveWalk(boardKey, if (open) SavedWalk(level.rows.hashCode(), game.path, attempt, fails) else null)
     }
 
     fun commit(next: Game, undo: Boolean = false) {
         if (next == game) return
-        val forward = next.path.size == game.path.size + 1
+        val forward = next.path.size > game.path.size
+        val added = next.path.drop(game.path.size)
         game = next
-        if (forward && hintTrail.firstOrNull() == next.current) {
-            hintTrail = hintTrail.drop(1)
+        if (forward && hintTrail.take(added.size) == added) {
+            hintTrail = hintTrail.drop(added.size)
             hintTile = hintTrail.firstOrNull()
         } else {
             hintTrail = emptyList()
             hintTile = null
         }
-        hintGlow = if (forward) hintGlow - next.current else emptySet()
+        hintGlow = if (forward) hintGlow - added.toSet() else emptySet()
         note = null
         if (isFirstLevel) progress.markSeen("drag")
         if (forward) {
@@ -233,7 +294,7 @@ fun GameScreen(
             Status.Won -> {
                 Sfx.win()
                 buzz(HapticFeedbackType.Confirm)
-                onWin(next)
+                onWin()
             }
             Status.Stuck, Status.EarlyExit -> {
                 fails++
@@ -246,6 +307,7 @@ fun GameScreen(
             }
             Status.Playing -> Unit
         }
+        keepWalk()
     }
 
     fun invalid() {
@@ -284,7 +346,7 @@ fun GameScreen(
         val p = game.path
         when {
             i in game.moves -> commit(game.moveTo(i))
-            p.size >= 2 && i == p[p.size - 2] -> undo()
+            p.size >= 2 && i == game.undo().current -> undo()
             i == game.current -> Unit
             game.status == Status.Playing -> invalid()
         }
@@ -294,8 +356,8 @@ fun GameScreen(
         if (result != null) return
         val p = game.path
         when {
-            p.size >= 2 && i == p[p.size - 2] -> undo()
             i in game.moves -> commit(game.moveTo(i))
+            p.size >= 2 && i == game.undo().current -> undo()
             game.status == Status.Playing -> {
                 // A fast finger can skip plates or cut a corner: fill in a straight run or a one-plate corner.
                 val from = level.tiles[game.current]
@@ -311,10 +373,9 @@ fun GameScreen(
                     else -> emptyList()
                 }
                 for (r in routes) {
-                    var g = game
-                    for (d in r) g = g.move(d)
-                    if (g.path.size == game.path.size + r.size) {
-                        for (k in game.path.size until g.path.size) commit(game.moveTo(g.path[k]))
+                    val walk = r.runningFold(game) { g, d -> g.move(d) }.distinct().drop(1)
+                    if (walk.lastOrNull()?.current == i) {
+                        walk.forEach { commit(it) }
                         return
                     }
                 }
@@ -357,12 +418,13 @@ fun GameScreen(
                 return@launch
             }
             progress.addHints(-tier.cost)
-            attempt = attempt.copy(hints = attempt.hints + 1)
+            attempt = attempt.copy(hints = attempt.hints + 1, full = attempt.full + if (tier == HintTier.Full) 1 else 0)
             hintTile = h.next
             hintGlow = h.glow
             hintTrail = h.trail
             note = h.text
             Sfx.hint()
+            keepWalk()
         }
     }
 
@@ -426,12 +488,12 @@ fun GameScreen(
     val ghostTarget = remember(game) {
         if (isFirstLevel && !progress.seen("drag") && game.path.size == 1) game.hint() else null
     }
-    val showMoves = progress.showMoves || (levelIndex != null && levelIndex < 9)
+    val showMoves = progress.showMoves || (levelIndex != null && (levelIndex < 9 || levelIndex in TwistIntros))
 
     val statusText = note ?: when (game.status) {
-        Status.Playing -> "${game.remaining} plate${plural(game.remaining)} left"
+        Status.Playing -> "${game.remaining} ${servings(level, game.remaining)} left" + if (game.nextCourse > 0) " · next number ${game.nextCourse}" else ""
         Status.Won -> "Clean plate!"
-        Status.Stuck -> "Stuck. ${game.remaining} plate${plural(game.remaining)} out of reach."
+        Status.Stuck -> "Stuck. ${game.remaining} ${servings(level, game.remaining)} left."
         Status.EarlyExit -> "Dessert's for clean plates. ${game.remaining} left."
     }
 
@@ -466,7 +528,7 @@ fun GameScreen(
                 Board(
                     game = game,
                     food = food,
-                    look = BoardLook(showMoves, progress.reduceMotion, progress.highContrast, Hat.entries[progress.hat.coerceIn(0, Hat.entries.lastIndex)], world.dessert),
+                    look = BoardLook(showMoves, progress.reduceMotion, progress.highContrast, Hat.entries[progress.hat.coerceIn(0, Hat.entries.lastIndex)], world.dessert, PlateStyle.entries[progress.plates.coerceIn(0, PlateStyle.entries.lastIndex)]),
                     hintTile = hintTile,
                     hintGlow = hintGlow,
                     hintTrail = hintTrail,
@@ -490,15 +552,17 @@ fun GameScreen(
             }
             val title = when {
                 daily != null -> "Daily #${Daily.number(daily.day)}"
-                special != null || endless != null -> level.name
+                special != null || endless != null || friend != null -> level.name
                 else -> "${(levelIndex ?: 0) + 1} · ${level.name}"
             }
             val chip = if (endless != null) {
                 "More plates · ${world.name}"
+            } else if (friend != null) {
+                if (friend.mine) "A table for a friend" else "Beat ${FriendBoards.result(friend.board)}"
             } else if (special != null) {
                 "Specials · ${special + 1}/${Specials.all.size}"
             } else if (daily != null) {
-                "${daily.year}-${daily.month.toString().padStart(2, '0')}-${daily.dayOfMonth.toString().padStart(2, '0')}"
+                "${daily.year}-${daily.month.toString().padStart(2, '0')}-${daily.dayOfMonth.toString().padStart(2, '0')}" + (Daily.label(daily.day)?.let { " · $it" } ?: "")
             } else {
                 val w = Worlds.of(levelIndex ?: 0)
                 "${w.name} · ${(levelIndex ?: 0) - w.levels.first + 1}/${w.levels.count()}"
@@ -550,7 +614,7 @@ fun GameScreen(
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
                     Spacer(Modifier.height(6.dp))
-                    BellyMeter(game.walked.toFloat() / level.size, food.crumb, Modifier.widthIn(max = 280.dp).fillMaxWidth())
+                    BellyMeter(game.walked.toFloat() / level.steps, food.crumb, Modifier.widthIn(max = 280.dp).fillMaxWidth())
                 }
             }
 
@@ -586,7 +650,7 @@ fun GameScreen(
         Sheet(visible = result != null || lost) {
             val r = result
             if (r != null) {
-                WinSheet(r, food, daily, levelIndex, special, endless != null, onNext = onNext, onReplay = {
+                WinSheet(r, food, daily, levelIndex, special, endless != null, friend != null, onNext = onNext, onReplay = {
                     result = null
                     attempt = Attempt()
                     game = Game(level)
@@ -595,6 +659,7 @@ fun GameScreen(
                 FailSheet(
                     early = game.status == Status.EarlyExit,
                     left = game.remaining,
+                    noun = servings(level, game.remaining),
                     firstEarly = game.status == Status.EarlyExit && !progress.seen("early"),
                     onUndo = {
                         if (game.status == Status.EarlyExit) progress.markSeen("early")
@@ -606,14 +671,14 @@ fun GameScreen(
             }
         }
 
-        if (showHelp) HelpOverlay { showHelp = false }
+        if (showHelp) HelpOverlay(level.twists) { showHelp = false }
         if (pickHint && result == null) HintPicker(progress.wallet, onPick = ::useHint, onClose = { pickHint = false })
         if (confirmLeave && result == null) {
-            // Nothing ticks while this is open: the board takes no moves until the player picks.
+            // The board takes no moves until the player picks.
             ConfirmOverlay(
-                title = "End this game?",
-                body = "Are you sure you want to end the game? Your walk on this level will be lost.",
-                confirmLabel = "End game",
+                title = "Leave this table?",
+                body = if (game.path.size > 1) "Your walk is saved. Come back any time and carry on from here." else "You haven't started this one yet.",
+                confirmLabel = "Leave",
                 cancelLabel = "Keep playing",
                 onConfirm = {
                     confirmLeave = false
@@ -660,7 +725,7 @@ private fun HintPicker(wallet: Int, onPick: (HintTier) -> Unit, onClose: () -> U
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text("How much help?", color = Ink.ink, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
-            Text("You have $wallet hint${plural(wallet)}. Any hint makes this a 1-star clear.", color = Ink.inkSoft, fontSize = 14.sp)
+            Text("You have $wallet hint${plural(wallet)}. A full hint makes this a 1-star clear, the others 2 stars.", color = Ink.inkSoft, fontSize = 14.sp)
             HintTier.entries.forEach { tier ->
                 val ok = wallet >= tier.cost
                 Row(
@@ -731,7 +796,7 @@ private fun Sheet(visible: Boolean, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun WinSheet(r: WinResult, food: Food, daily: DailyDate?, levelIndex: Int?, special: Int?, endless: Boolean, onNext: () -> Unit, onReplay: () -> Unit, onMap: () -> Unit) {
+private fun WinSheet(r: WinResult, food: Food, daily: DailyDate?, levelIndex: Int?, special: Int?, endless: Boolean, friend: Boolean, onNext: () -> Unit, onReplay: () -> Unit, onMap: () -> Unit) {
     @Suppress("DEPRECATION")
     val clipboard = LocalClipboardManager.current
     var copied by remember { mutableStateOf(false) }
@@ -750,12 +815,20 @@ private fun WinSheet(r: WinResult, food: Food, daily: DailyDate?, levelIndex: In
         Spacer(Modifier.height(6.dp))
         Text(
             when (r.stars) {
-                3 -> "Perfect: no hints, no restarts."
-                2 -> "Two stars. Three needs no restarts and only a few undos."
-                else -> "One star. Try it without a hint for more."
+                3 -> if (r.clean) "Clean run: no hints, no undos, no restarts." else "Three stars: no hints."
+                2 -> "Two stars. Clear it without a hint for three."
+                else -> "One star. Try it without the full hint for more."
             },
             color = Ink.muted, fontSize = 14.sp, textAlign = TextAlign.Center,
         )
+        if (r.versus != null) {
+            Spacer(Modifier.height(8.dp))
+            Text(r.versus, color = Ink.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        }
+        if (r.unlocked.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            Text("New in the pantry: ${r.unlocked.joinToString()}", color = Ink.success, fontSize = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        }
         if (r.newFood || r.bonusHints > 0 || daily != null) {
             Spacer(Modifier.height(12.dp))
             Row(
@@ -778,8 +851,8 @@ private fun WinSheet(r: WinResult, food: Food, daily: DailyDate?, levelIndex: In
             }
         }
         Spacer(Modifier.height(16.dp))
-        if (daily != null) {
-            PillButton(if (copied) "Copied!" else "Share result", {
+        if (daily != null || friend) {
+            PillButton(if (copied) "Copied!" else if (friend) "Send to a friend" else "Share result", {
                 val text = r.share ?: return@PillButton
                 if (PlatformHooks.shareText?.invoke(text) != true) {
                     clipboard.setText(AnnotatedString(text))
@@ -787,9 +860,17 @@ private fun WinSheet(r: WinResult, food: Food, daily: DailyDate?, levelIndex: In
                 }
             }, Modifier.fillMaxWidth(), icon = Icon.Share)
             Spacer(Modifier.height(10.dp))
-            PillButton("Past dailies", { Nav.replace(Screen.DailyArchive) }, Modifier.fillMaxWidth(), primary = false, icon = Icon.Calendar)
+            if (r.offerWidget) {
+                PillButton("Put Nom on your home screen", { PlatformHooks.pinWidget?.invoke() }, Modifier.fillMaxWidth(), primary = false)
+                Spacer(Modifier.height(10.dp))
+            }
+            if (friend) {
+                PillButton("Replay", onReplay, Modifier.fillMaxWidth(), primary = false, icon = Icon.Restart)
+            } else {
+                PillButton("Past dailies", { Nav.replace(Screen.DailyArchive) }, Modifier.fillMaxWidth(), primary = false, icon = Icon.Calendar)
+            }
             Spacer(Modifier.height(10.dp))
-            PillButton("Back to map", onMap, Modifier.fillMaxWidth(), primary = false)
+            PillButton(if (friend) "Back" else "Back to map", onMap, Modifier.fillMaxWidth(), primary = false)
         } else {
             val last = when {
                 endless -> false
@@ -813,24 +894,24 @@ private fun WinSheet(r: WinResult, food: Food, daily: DailyDate?, levelIndex: In
 }
 
 @Composable
-private fun FailSheet(early: Boolean, left: Int, firstEarly: Boolean, onUndo: () -> Unit, onRewind: () -> Unit, onRestart: () -> Unit) {
+private fun FailSheet(early: Boolean, left: Int, noun: String, firstEarly: Boolean, onUndo: () -> Unit, onRewind: () -> Unit, onRestart: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
         Text(if (early) "Dessert before dinner!" else "Stuck!", color = Ink.ink, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
         Spacer(Modifier.height(6.dp))
         Text(
             if (early) {
                 if (firstEarly) {
-                    "The covered dish only opens once every plate is eaten. $left plate${plural(left)} still waiting. Plan a route that saves the dish for last."
+                    "The covered dish only opens once every plate is eaten. $left $noun still waiting. Plan a route that saves the dish for last."
                 } else {
-                    "$left plate${plural(left)} left behind. The dish opens last."
+                    "$left $noun left behind. The dish opens last."
                 }
             } else {
-                "No plate next to you is left. The circled plates can't be reached anymore."
+                "There's nowhere left to step. The circled plates still have food on them."
             },
             color = Ink.inkSoft, fontSize = 15.sp, textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(16.dp))
-        PillButton("Undo last bite", onUndo, Modifier.fillMaxWidth(), icon = Icon.Undo)
+        PillButton("Undo last move", onUndo, Modifier.fillMaxWidth(), icon = Icon.Undo)
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
             PillButton("Rewind", onRewind, Modifier.weight(1f), primary = false)
@@ -840,7 +921,7 @@ private fun FailSheet(early: Boolean, left: Int, firstEarly: Boolean, onUndo: ()
 }
 
 @Composable
-private fun HelpOverlay(onClose: () -> Unit) {
+private fun HelpOverlay(twists: Set<Twist>, onClose: () -> Unit) {
     Box(
         Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)).clickable(remember { MutableInteractionSource() }, null, onClick = onClose),
         contentAlignment = Alignment.Center,
@@ -860,6 +941,7 @@ private fun HelpOverlay(onClose: () -> Unit) {
                 Text("How to play", color = Ink.ink, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
                 SmallIconButton(Icon.Close, "Close", onClick = onClose)
             }
+            twists.forEach { HelpRow({ TwistBadge(it, 48.dp) }, it.title, it.lesson) }
             HelpRow(Food.Apple, "Eat every plate", "Walk to a plate next to you (up, down, left or right) and Nom eats it.")
             HelpRow(Food.Cookie, "Plates fall behind you", "The plate you leave drops off the table. There's no way back.")
             HelpRow(Food.BirthdayCake, "Dessert last", "Finish on the covered dish, and only after every plate is eaten.")
@@ -872,7 +954,7 @@ private fun HelpOverlay(onClose: () -> Unit) {
             )
             Spacer(Modifier.height(10.dp))
             Text("Stars", color = Ink.ink, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-            Text("1 star for a clear, 2 with no hint, 3 with no hint, no restart and only a few undos.", color = Ink.inkSoft, fontSize = 14.sp)
+            Text("3 stars with no hint, 2 with a small hint or an idea, 1 with a full hint. Undo and restart are always free. A clean run uses none of them.", color = Ink.inkSoft, fontSize = 14.sp)
             Spacer(Modifier.height(10.dp))
             Text("Accessibility", color = Ink.ink, fontWeight = FontWeight.Bold, fontSize = 17.sp)
             Text(
@@ -885,9 +967,12 @@ private fun HelpOverlay(onClose: () -> Unit) {
 }
 
 @Composable
-private fun HelpRow(food: Food, title: String, body: String) {
+private fun HelpRow(food: Food, title: String, body: String) = HelpRow({ FoodBadge(food, 48.dp) }, title, body)
+
+@Composable
+private fun HelpRow(picture: @Composable () -> Unit, title: String, body: String) {
     Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        FoodBadge(food, 48.dp)
+        picture()
         Spacer(Modifier.width(12.dp))
         Column {
             Text(title, color = Ink.ink, fontWeight = FontWeight.Bold, fontSize = 17.sp)
@@ -895,5 +980,10 @@ private fun HelpRow(food: Food, title: String, body: String) {
         }
     }
 }
+
+/** The first level of each world that brings a new plate; next steps are ringed there. */
+private val TwistIntros = setOf(16, 29, 50, 70)
+
+private fun servings(level: Level, n: Int): String = (if (Twist.Double in level.twists) "serving" else "plate") + plural(n)
 
 internal fun plural(n: Int) = if (n == 1) "" else "s"

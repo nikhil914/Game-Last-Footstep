@@ -4,27 +4,35 @@ enum class Status { Playing, Won, Stuck, EarlyExit }
 
 /**
  * Immutable game state: the level and the walk so far.
- * Tiles in [path] except the last one have disappeared.
+ * A tile disappears once Nom steps off it with no servings left.
  */
 data class Game(val level: Level, val path: List<Int> = listOf(level.start)) {
 
     val current: Int get() = path.last()
     val walked: Int get() = path.size
-    val remaining: Int get() = level.size - path.size
-    private val gone: Set<Int> = path.dropLast(1).toSet()
 
-    fun isGone(tile: Int) = tile in gone
+    /** Servings still on the table. */
+    val remaining: Int get() = level.steps - path.size
+    private val left: IntArray = level.servings.copyOf().also { l -> path.forEach { l[it]-- } }
+    private val eaten: Int = path.count { level.course[it] > 0 }
+
+    fun servingsLeft(tile: Int): Int = left[tile]
+
+    fun isGone(tile: Int) = tile != current && left[tile] == 0
+
+    /** The numbered plate to eat next, or 0 when none is left. */
+    val nextCourse: Int get() = if (level.course.any { it > eaten }) eaten + 1 else 0
 
     /** Tiles the player can step onto now. */
-    val moves: List<Int>
-        get() = if (status != Status.Playing) emptyList()
-        else level.neighbors[current].filter { it !in path }
+    val moves: List<Int> = if (current == level.exit) emptyList() else buildList {
+        level.forEachStep(path.getOrElse(path.size - 2) { -1 }, current, left, eaten) { add(it) }
+    }
 
     val status: Status
         get() = when {
             current == level.exit && remaining == 0 -> Status.Won
             current == level.exit -> Status.EarlyExit
-            level.neighbors[current].none { it !in path } -> Status.Stuck
+            moves.isEmpty() -> Status.Stuck
             else -> Status.Playing
         }
 
@@ -33,12 +41,41 @@ data class Game(val level: Level, val path: List<Int> = listOf(level.start)) {
         return moveTo(target)
     }
 
-    fun moveTo(tile: Int): Game = if (tile in moves) copy(path = path + tile) else this
+    /** Steps onto [tile] and, on ice, slides on until something stops Nom. */
+    fun moveTo(tile: Int): Game {
+        if (tile !in moves) return this
+        var g = copy(path = path + tile)
+        while (g.sliding) g = g.copy(path = g.path + g.moves.first())
+        return g
+    }
 
-    fun undo(): Game = if (path.size > 1) copy(path = path.dropLast(1)) else this
+    /** True on ice with the plate straight ahead still open: Nom can't stop here. */
+    private val sliding: Boolean
+        get() = path.size > 1 && level.ice[current] && moves.size == 1 && moves[0] == level.ahead(path[path.size - 2], current)
+
+    /** Takes back the last move, a whole slide at once. */
+    fun undo(): Game {
+        if (path.size <= 1) return this
+        var g = copy(path = path.dropLast(1))
+        while (g.sliding) g = g.copy(path = g.path.dropLast(1))
+        return g
+    }
 
     fun restart(): Game = Game(level)
 
     /** The next tile on a winning route from here, or null if every route from here fails. */
     fun hint(): Int? = Solver.solveFrom(level, path)?.getOrNull(path.size)
+
+    companion object {
+        /** Rebuilds a saved walk step by step, or null if it no longer fits the level. */
+        fun replay(level: Level, path: List<Int>): Game? {
+            if (path.firstOrNull() != level.start) return null
+            var g = Game(level)
+            for (t in path.drop(1)) {
+                if (t !in g.moves) return null
+                g = g.copy(path = g.path + t)
+            }
+            return if (g.sliding) null else g
+        }
+    }
 }

@@ -11,6 +11,8 @@ import androidx.activity.enableEdgeToEdge
 import com.google.android.play.core.review.ReviewManagerFactory
 import com.lastfootstep.data.PlatformHooks
 import com.lastfootstep.data.initPlatform
+import com.lastfootstep.data.today
+import com.lastfootstep.game.Daily
 import com.lastfootstep.ui.App
 import com.lastfootstep.ui.Nav
 
@@ -39,6 +41,10 @@ class MainActivity : ComponentActivity() {
             val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
             runCatching { startActivity(Intent.createChooser(send, null)) }.isSuccess
         }
+        val app = applicationContext
+        PlatformHooks.progressSaved = { DailyWidget.refresh(app) }
+        PlatformHooks.pinWidget = if (DailyWidget.canPin(app)) ({ DailyWidget.pin(app) }) else null
+        if (savedInstanceState == null) openFromWidget(intent)
         updates = InAppUpdates(this)
         updates.start()
         onBackPressedDispatcher.addCallback(
@@ -48,6 +54,18 @@ class MainActivity : ComponentActivity() {
             },
         )
         setContent { App() }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openFromWidget(intent)
+    }
+
+    /** The day is worked out on the tap, so a widget drawn yesterday still opens today's plate. */
+    private fun openFromWidget(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_DAILY, false) != true) return
+        val (y, m, d) = today()
+        Nav.openDaily(Daily.dayNumber(y, m, d))
     }
 
     override fun onResume() {
@@ -61,5 +79,9 @@ class MainActivity : ComponentActivity() {
         PlatformHooks.requestReview = null
         PlatformHooks.shareText = null
         super.onDestroy()
+    }
+
+    companion object {
+        const val EXTRA_DAILY = "daily"
     }
 }

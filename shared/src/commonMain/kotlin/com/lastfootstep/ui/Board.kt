@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.lastfootstep.game.Dir
 import com.lastfootstep.game.Game
@@ -51,11 +52,16 @@ import com.lastfootstep.ui.character.Mood
 import com.lastfootstep.ui.character.NomPose
 import com.lastfootstep.ui.character.drawNom
 import com.lastfootstep.ui.board.Particles
+import com.lastfootstep.ui.board.drawArrowMark
+import com.lastfootstep.ui.board.drawCourse
+import com.lastfootstep.ui.board.drawIcePlate
+import com.lastfootstep.ui.board.drawLowerPlate
 import com.lastfootstep.ui.food.Food
 import com.lastfootstep.ui.food.drawCloche
 import com.lastfootstep.ui.food.drawFood
 import com.lastfootstep.ui.food.drawPlate
 import com.lastfootstep.ui.theme.Ink
+import com.lastfootstep.ui.theme.PlateStyle
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -73,6 +79,7 @@ data class BoardLook(
     val highContrast: Boolean,
     val hat: Hat,
     val dessert: Food,
+    val plates: PlateStyle = PlateStyle.Classic,
 )
 
 /**
@@ -105,6 +112,7 @@ internal fun Board(
     val latestGame by rememberUpdatedState(game)
     val scope = rememberCoroutineScope()
     val particles = remember(level) { Particles() }
+    val textMeasurer = rememberTextMeasurer()
     val reduce = look.reduceMotion
 
     // --- Nom animation state -------------------------------------------------------------
@@ -146,14 +154,17 @@ internal fun Board(
             to.y < from.y -> Dir.Up
             else -> facing
         }
-        val forward = now.size == old.size + 1 && now.subList(0, old.size) == old
-        val back = now.size == old.size - 1 && old.subList(0, now.size) == now
+        val forward = now.size > old.size && now.subList(0, old.size) == old && inLine(level, now.subList(old.size - 1, now.size))
+        val back = now.size < old.size && old.subList(0, now.size) == now && inLine(level, old.subList(now.size - 1, old.size))
         if (forward) facing = dir else if (back) facing = when (dir) {
             Dir.Up -> Dir.Down
             Dir.Down -> Dir.Up
             Dir.Left -> Dir.Right
             Dir.Right -> Dir.Left
         }
+        // Plates crossed: more than one when Nom slides on ice.
+        val crossed = abs(now.size - old.size)
+        val travel = if (crossed > 1) 90 * crossed else 130
         coroutineScope {
             if (reduce || !(forward || back)) {
                 launch { px.animateTo(to.x.toFloat(), tween(if (forward || back) 110 else 200)) }
@@ -170,8 +181,8 @@ internal fun Board(
                     squash.animateTo(0.15f, tween(60))
                     squash.animateTo(0f, spring(0.45f, 600f))
                 }
-                launch { delay(40); px.animateTo(to.x.toFloat(), tween(130, easing = FastOutSlowInEasing)) }
-                launch { delay(40); py.animateTo(to.y.toFloat(), tween(130, easing = FastOutSlowInEasing)) }
+                launch { delay(40); px.animateTo(to.x.toFloat(), tween(travel, easing = FastOutSlowInEasing)) }
+                launch { delay(40); py.animateTo(to.y.toFloat(), tween(travel, easing = FastOutSlowInEasing)) }
                 launch {
                     hop.snapTo(0f)
                     delay(40)
@@ -180,7 +191,10 @@ internal fun Board(
                 }
                 launch {
                     delay(170)
-                    if (now.last() != level.exit) particles.crumbs(scope, to.x + 0.5f, to.y + 0.5f, food.crumb)
+                    for (t in now.drop(old.size)) {
+                        val p = level.tiles[t]
+                        if (t != level.exit) particles.crumbs(scope, p.x + 0.5f, p.y + 0.5f, food.crumb)
+                    }
                     mouth.animateTo(1f, tween(60))
                     mouth.animateTo(0f, tween(60))
                     mouth.animateTo(0.6f, tween(50))
@@ -225,7 +239,7 @@ internal fun Board(
     // Per-plate animation: food eaten when Nom lands, plate drops when Nom leaves.
     val eaten = level.tiles.indices.map { i ->
         animateFloatAsState(
-            if (i in game.path) 1f else 0f,
+            1f - game.servingsLeft(i).toFloat() / level.servings[i],
             if (i in game.path) tween(150, delayMillis = if (reduce) 0 else 160) else spring(0.5f, 400f),
         )
     }
@@ -371,10 +385,11 @@ internal fun Board(
                 },
         ) {
             particles.tick // redraw while particles move
-            val plateFace = if (look.highContrast) Color.White else Ink.plate
-            val plateRim = if (look.highContrast) Ink.ink else Ink.plateRim
+            val plateFace = if (look.highContrast) Color.White else look.plates.face
+            val plateRim = if (look.highContrast) Ink.ink else look.plates.rim
             val ink = if (look.highContrast) Color.Black else com.lastfootstep.ui.food.FoodInk
             val moves = game.moves.toSet()
+            val nextCourse = game.nextCourse
 
             fun centerOf(i: Int): Offset {
                 val p = level.tiles[i]
@@ -402,12 +417,21 @@ internal fun Board(
                     val wiggle = if (dessertReady && !reduce) 0.5f + 0.5f * sin(breathe * 2 * PI.toFloat() * 3) else 0f
                     drawCloche(c, cell * scale, if (dessertReady) 1f + wiggle else 0f, lidOpen, look.dessert, ink)
                 } else {
-                    drawPlate(c, cell * scale, plateRim, plateFace, alpha)
-                    val e = eaten[i].value
-                    if (e < 0.999f) {
-                        val bob = if (reduce) 0f else sin((breathe + i * 0.13f) * 2 * PI.toFloat()) * cell * 0.012f
+                    val double = level.servings[i] > 1
+                    if (double && eaten[i].value < 0.75f) drawLowerPlate(c, cell * scale, plateRim, plateFace, alpha)
+                    if (level.ice[i]) drawIcePlate(c, cell * scale, look.highContrast, alpha) else drawPlate(c, cell * scale, plateRim, plateFace, alpha)
+                    val bob = if (reduce) 0f else sin((breathe + i * 0.13f) * 2 * PI.toFloat()) * cell * 0.012f
+                    for (s in 0 until level.servings[i]) {
+                        // On a double plate the first visit eats serving 0, the second serving 1.
+                        val e = (eaten[i].value * level.servings[i] - s).coerceIn(0f, 1f)
+                        if (e >= 0.999f) continue
                         val pop = if (e < 0.4f) 1f + e * 0.4f else (1f - e) * 1.6f
-                        drawFood(food, c + Offset(0f, bob), cell * 0.62f * scale * pop.coerceAtLeast(0f), plateFace, ink)
+                        val at = if (double) Offset((s - 0.5f) * cell * 0.24f, (s - 0.5f) * cell * 0.12f) else Offset.Zero
+                        drawFood(food, c + at + Offset(0f, bob), cell * (if (double) 0.42f else 0.62f) * scale * pop.coerceAtLeast(0f), plateFace, ink)
+                    }
+                    level.arrow[i]?.let { drawArrowMark(c, cell * scale, it, alpha) }
+                    if (level.course[i] > 0 && game.servingsLeft(i) > 0) {
+                        drawCourse(c, cell * scale, level.course[i], level.course[i] == nextCourse, textMeasurer, alpha)
                     }
                 }
                 if (look.showMoves && i in moves && status == Status.Playing && i != hintTile) {
@@ -471,7 +495,7 @@ internal fun Board(
                     lookX = look2.first,
                     lookY = look2.second,
                     facing = facing,
-                    belly = game.walked.toFloat() / level.size,
+                    belly = game.walked.toFloat() / level.steps,
                     mood = mood,
                     shake = shake.value,
                     sprout = sin(breathe * 2 * PI.toFloat()),
@@ -497,6 +521,12 @@ internal fun Board(
 }
 
 private const val INTRO_MS = 520
+
+/** True when the tiles form one straight run, so Nom can glide along it. */
+private fun inLine(level: Level, tiles: List<Int>): Boolean {
+    val p = tiles.map { level.tiles[it] }
+    return tiles.size == 2 || p.all { it.x == p[0].x } || p.all { it.y == p[0].y }
+}
 
 private fun backOut(t: Float): Float {
     val c1 = 1.70158f

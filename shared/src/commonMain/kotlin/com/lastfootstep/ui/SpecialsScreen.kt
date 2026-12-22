@@ -78,6 +78,25 @@ fun SpecialsScreen(progress: Progress) {
                     color = Ink.inkSoft, fontSize = 14.sp, modifier = Modifier.widthIn(max = 520.dp).padding(4.dp),
                 )
             }
+            item {
+                Row(
+                    Modifier
+                        .widthIn(max = 520.dp)
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(Worlds.specials.cloth)
+                        .border(2.dp, Ink.ink.copy(alpha = 0.7f), RoundedCornerShape(18.dp))
+                        .clickable(role = Role.Button) { Nav.go(Screen.FriendTable) }
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Friend's table", color = Ink.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text("Send a board to a friend, or play theirs with a code.", color = Ink.inkSoft, fontSize = 14.sp)
+                    }
+                    IconView(Icon.Share, Ink.ink, 22.dp)
+                }
+            }
             items(Specials.all.size) { i ->
                 val level = Specials.all[i]
                 val stars = progress.specialStars.getOrElse(i) { 0 }

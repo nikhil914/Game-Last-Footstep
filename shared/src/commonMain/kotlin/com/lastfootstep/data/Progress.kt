@@ -6,7 +6,10 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.lastfootstep.game.Attempt
+import com.lastfootstep.game.Game
 import com.lastfootstep.game.HintCodes
+import com.lastfootstep.game.Level
 import com.lastfootstep.game.Levels
 import com.lastfootstep.game.Specials
 import com.lastfootstep.game.Unlocks
@@ -46,10 +49,23 @@ class Progress private constructor() {
     /** Next "More plates" level (0-based); everything before it is cleared. */
     var endlessNext by mutableIntStateOf(0)
 
+    /** Best stars per "More plates" level cleared, in order. */
+    val endlessStars = mutableStateListOf<Int>()
+
+    /** Levels cleared at least once without a hint, undo or restart. */
+    val cleanRuns = mutableStateListOf<Int>()
+
+    /** Walks left unfinished, oldest first, one per board. */
+    private val walks = LinkedHashMap<String, SavedWalk>()
+
     // cosmetics
     var hat by mutableIntStateOf(0)
+    var plates by mutableIntStateOf(0)
 
     val totalStars: Int get() = stars.sum()
+
+    /** Stars from every mode; these unlock hats and plate sets. */
+    val rewardStars: Int get() = totalStars + specialStars.sum() + endlessStars.sum()
     val unlocked: List<Boolean> get() = Unlocks.unlocked(stars)
     val firstLaunch: Boolean get() = stars.all { it == 0 } && "started" !in tips
 
@@ -61,6 +77,36 @@ class Progress private constructor() {
             save()
         }
     }
+
+    fun recordEndless(index: Int, earned: Int) {
+        while (endlessStars.size <= index) endlessStars += 0
+        if (earned > endlessStars[index]) endlessStars[index] = earned
+        if (index + 1 > endlessNext) endlessNext = index + 1
+        save()
+    }
+
+    fun recordClean(level: Int) {
+        if (level !in cleanRuns) {
+            cleanRuns += level
+            save()
+        }
+    }
+
+    /** Keeps an unfinished walk for [board], or forgets it when [walk] is null or hasn't left the start. */
+    fun saveWalk(board: String, walk: SavedWalk?) {
+        val had = walks.remove(board) != null
+        if (walk != null && walk.path.size > 1) {
+            walks[board] = walk
+            if (walks.size > MAX_WALKS) walks.remove(walks.keys.first())
+        } else if (!had) {
+            return
+        }
+        storePut("lf.walks", walks.entries.joinToString(";") { "${it.key}=${it.value.encode()}" })
+    }
+
+    /** The walk left on [board], if it still fits [level] (an update may have changed the board). */
+    fun walkOn(board: String, level: Level): SavedWalk? =
+        walks[board]?.takeIf { it.boardHash == level.rows.hashCode() && Game.replay(level, it.path) != null }
 
     /** Records a clear; returns hints earned (first 3-star clear of a level gives one). */
     fun recordClear(level: Int, earned: Int): Int {
@@ -111,7 +157,12 @@ class Progress private constructor() {
         dailyBest = 0
         dailyStars.clear()
         endlessNext = 0
+        endlessStars.clear()
+        cleanRuns.clear()
+        walks.clear()
+        storePut("lf.walks", "")
         hat = 0
+        plates = 0
         save()
     }
 
@@ -131,11 +182,16 @@ class Progress private constructor() {
         storePut("lf.dailies", dailyStars.entries.joinToString(",") { "${it.key}:${it.value}" })
         storePut("lf.endless", endlessNext.toString())
         storePut("lf.codes", redeemedCodes.joinToString(","))
+        storePut("lf.endlessStars", endlessStars.joinToString(""))
+        storePut("lf.clean", cleanRuns.joinToString(","))
+        storePut("lf.plates", plates.toString())
+        PlatformHooks.progressSaved?.invoke()
     }
 
     companion object {
         const val START_HINTS = 3
         const val MAX_HINTS = 9
+        private const val MAX_WALKS = 8
 
         fun load(): Progress = Progress().apply {
             val saved = storeGet("lf.stars")?.split(",")?.map { it.toIntOrNull() ?: 0 } ?: emptyList()
@@ -168,7 +224,30 @@ class Progress private constructor() {
             endlessNext = (storeGet("lf.endless")?.toIntOrNull() ?: 0).coerceAtLeast(0)
             hat = storeGet("lf.hat")?.toIntOrNull() ?: 0
             storeGet("lf.codes")?.split(",")?.mapNotNull { it.toIntOrNull() }?.let { redeemedCodes.addAll(it.distinct()) }
+            storeGet("lf.endlessStars")?.forEach { c -> endlessStars += (c - '0').coerceIn(0, 3) }
+            storeGet("lf.clean")?.split(",")?.mapNotNull { it.toIntOrNull() }?.let { cleanRuns.addAll(it.distinct()) }
+            plates = storeGet("lf.plates")?.toIntOrNull() ?: 0
+            storeGet("lf.walks")?.split(";")?.forEach { e ->
+                val walk = SavedWalk.decode(e.substringAfter('=', ""))
+                if (walk != null) walks[e.substringBefore('=')] = walk
+            }
             Sfx.enabled = sound
+        }
+    }
+}
+
+/** An unfinished walk as stored between sessions. [boardHash] ties it to the exact board it was made on. */
+data class SavedWalk(val boardHash: Int, val path: List<Int>, val attempt: Attempt, val fails: Int) {
+    fun encode(): String =
+        listOf(boardHash, attempt.hints, attempt.undos, attempt.restarts, attempt.full, fails).joinToString(",") + "|" + path.joinToString(",")
+
+    companion object {
+        fun decode(text: String): SavedWalk? {
+            val (head, tail) = text.split("|").takeIf { it.size == 2 } ?: return null
+            val n = head.split(",").map { it.toIntOrNull() ?: return null }
+            val path = tail.split(",").map { it.toIntOrNull() ?: return null }
+            if (n.size != 6) return null
+            return SavedWalk(n[0], path, Attempt(hints = n[1], undos = n[2], restarts = n[3], full = n[4]), n[5])
         }
     }
 }

@@ -44,17 +44,17 @@ The hint asks the solver for a route from where you stand. If none exists, it te
 
 ## Levels
 
-| # | Name | Teaches | Tiles | Winning routes |
+| # | Name | Teaches | Steps to win | Winning routes |
 | --- | --- | --- | --- | --- |
-| 1 | Corridor | Movement removes the way back | 5 | 1 |
-| 2 | Bend | The rule holds through turns | 7 | 1 |
-| 3 | Loop | Reaching the exit early is not winning | 6 | 1 |
-| 4 | Square room | Sweeping an open room | 9 | 2 |
-| 5 | Long room | Some sweeps strand a corner | 12 | 1 |
-| 6 | Pillar | Walking around a gap | 15 | 1 |
-| 7 | Courtyard | Starting mid-room, planning from the exit | 19 | 1 |
-| 8 | Doorstep | Exit next to the start, inside a room | 24 | 2 |
-| 9 | Bridge | Clearing one side before crossing | 22 | 2 |
+| 1 | Corridor | Every step removes the way back. | 5 | 1 |
+| 2 | Bend | The same rule holds through turns. | 7 | 1 |
+| 3 | Loop | The exit is right there. Reaching it early is not winning. | 6 | 1 |
+| 4 | Square room | Open rooms give you choices. Sweep every tile. | 9 | 2 |
+| 5 | Long room | Some sweeps strand a corner. Find the one that doesn't. | 12 | 1 |
+| 6 | Pillar | Walk around the gap without cutting off a side. | 15 | 1 |
+| 7 | Courtyard | Start in the middle. Plan from the exit backward. | 19 | 1 |
+| 8 | Doorstep | The exit is one step away again. Take the whole room first. | 24 | 2 |
+| 9 | Bridge | Clear everything behind you before you cross. | 22 | 2 |
 | 10 | Two rooms | Clear the first room completely before you cross. | 13 | 1 |
 | 11 | Hook | A bridge is one-way. Leave nothing behind it. | 15 | 1 |
 | 12 | Three rooms | Cross each bridge only once the room behind you is empty. | 16 | 1 |
@@ -62,103 +62,112 @@ The hint asks the solver for a route from where you stand. If none exists, it te
 | 14 | Corner rooms | Two rooms, one long hallway between them. | 18 | 2 |
 | 15 | Chain | Three rooms in a row. Plan where you enter each one. | 18 | 1 |
 | 16 | Twin halls | The exit is close, across the bridge. Come back for it last. | 25 | 1 |
-| 17 | Ring | A loop has two ways round. Pick one and commit. | 14 | 1 |
-| 18 | Figure eight | Two loops share a middle. Cross it once. | 17 | 1 |
-| 19 | Loop and tail | Run the tail before the loop closes on you. | 17 | 1 |
-| 20 | Twin loops | Enter each loop where you can also leave it. | 19 | 1 |
-| 21 | Spiral | Follow the curl without cutting it short. | 22 | 1 |
-| 22 | Ladder | Every rung is a shortcut. Most of them are traps. | 21 | 1 |
-| 23 | Donut | The inside ring and the outside ring meet in one place. | 25 | 1 |
-| 24 | Gallery | Rooms within rooms. Think from the exit backward. | 25 | 1 |
-| 25 | Two halls | A wide crossing tempts you early. Wait. | 29 | 1 |
-| 26 | Lake | Walk the shore all the way around. | 29 | 1 |
-| 27 | Keep | Walls inside walls. Find the order of the rings. | 33 | 1 |
-| 28 | Long hall | Pillars make shortcuts everywhere. Take none of them early. | 34 | 1 |
-| 29 | Finale | Everything at once. Start from where you must finish. | 37 | 1 |
-| 30 | Open floor | A big open floor. The exit sits in the middle of it. | 34 | 1 |
-| 31 | Tall room | Tall rooms reward sweeping across, not down. | 37 | 1 |
-| 32 | Broken wall | Every gap in the floor changes which sweeps work. | 38 | 1 |
-| 33 | Stepping out | Start on the edge, end in the corner pocket. | 39 | 1 |
-| 34 | Notch | A notch in the floor is a turn you must take. | 39 | 1 |
-| 35 | Cracked hall | The cracks split the room into lanes. | 42 | 1 |
-| 36 | Corner start | Start in a corner pocket. Keep a way back to the exit. | 43 | 1 |
-| 37 | Scattered stones | Holes make dead ends. Visit them on the way past. | 44 | 1 |
-| 38 | Low tide | The exit hides by the shore. Approach it last. | 44 | 1 |
-| 39 | Two pillars | Pass between the pillars only once. | 44 | 1 |
-| 40 | Neighbours | Start and exit almost touch. Go the long way. | 45 | 1 |
-| 41 | Fault line | The floor splits along a crack. Clear one side first. | 45 | 1 |
-| 42 | Narrows | Narrow necks between wide floors. | 48 | 1 |
-| 43 | Long way round | Start in a cut-off corner. The only way is the long way. | 49 | 1 |
-| 44 | Deep water | Holes cluster in the middle. Circle them. | 51 | 1 |
-| 45 | Islands | One route only. Plan from the exit. | 51 | 1 |
-| 46 | Crossroads | The exit is on the edge, the start deep inside. | 52 | 1 |
-| 47 | Drift | Holes drift across the floor. Follow the gaps. | 52 | 1 |
-| 48 | Far corners | Start and exit share a row. Everything else lies between. | 52 | 1 |
-| 49 | Tide pools | The biggest search yet. Trust the backward plan. | 52 | 1 |
-| 50 | Last footstep | Leave nothing behind. | 56 | 1 |
-| 51 | Blanket | Find the tiles with only two ways in. They decide the route. | 56 | 1 |
-| 52 | Basket | Corners first, open floor later. | 56 | 1 |
-| 53 | Lemonade | Plan the last ten steps from the exit. | 56 | 1 |
-| 54 | Sandwich | A hole beside a wall makes a forced turn. | 56 | 1 |
-| 55 | Ants | Sweep in rows until a gap breaks the pattern. | 56 | 1 |
-| 56 | Shade tree | Save the exit's neighbours for the very end. | 56 | 1 |
-| 57 | Kite | If a tile has one way left, go there now. | 57 | 1 |
-| 58 | Pond | Edges are easy to strand. Run them early. | 57 | 1 |
-| 59 | Hamper | Big floors forgive nothing late. Think early. | 57 | 1 |
-| 60 | Sunset | One route only. Trust it. | 57 | 1 |
-| 61 | Lanterns | Find the tiles with only two ways in. They decide the route. | 57 | 1 |
-| 62 | Skewers | Corners first, open floor later. | 57 | 1 |
-| 63 | Noodle stall | Plan the last ten steps from the exit. | 57 | 1 |
-| 64 | Dumplings | A hole beside a wall makes a forced turn. | 57 | 1 |
-| 65 | Crowd | Sweep in rows until a gap breaks the pattern. | 57 | 1 |
-| 66 | Neon | Save the exit's neighbours for the very end. | 57 | 1 |
-| 67 | Back alley | If a tile has one way left, go there now. | 57 | 1 |
-| 68 | Bao | Edges are easy to strand. Run them early. | 58 | 1 |
-| 69 | Tea cart | Big floors forgive nothing late. Think early. | 58 | 1 |
-| 70 | Last stall | One route only. Trust it. | 58 | 1 |
-| 71 | Doilies | Find the tiles with only two ways in. They decide the route. | 58 | 1 |
-| 72 | Scones | Corners first, open floor later. | 58 | 1 |
-| 73 | Teacups | Plan the last ten steps from the exit. | 58 | 1 |
-| 74 | Sugar tongs | A hole beside a wall makes a forced turn. | 58 | 1 |
-| 75 | Cake stand | Sweep in rows until a gap breaks the pattern. | 58 | 1 |
-| 76 | Clotted cream | Save the exit's neighbours for the very end. | 58 | 1 |
-| 77 | Jam jar | If a tile has one way left, go there now. | 58 | 1 |
-| 78 | Tea leaves | Edges are easy to strand. Run them early. | 58 | 1 |
-| 79 | Saucers | Big floors forgive nothing late. Think early. | 59 | 1 |
-| 80 | High tea | One route only. Trust it. | 59 | 1 |
-| 81 | Wheat | Find the tiles with only two ways in. They decide the route. | 59 | 1 |
-| 82 | Barn | Corners first, open floor later. | 59 | 1 |
-| 83 | Pumpkins | Plan the last ten steps from the exit. | 59 | 1 |
-| 84 | Orchard rows | A hole beside a wall makes a forced turn. | 59 | 1 |
-| 85 | Hay bales | Sweep in rows until a gap breaks the pattern. | 59 | 1 |
-| 86 | Cornfield | Save the exit's neighbours for the very end. | 59 | 1 |
-| 87 | Grain store | If a tile has one way left, go there now. | 60 | 1 |
-| 88 | Mill | Edges are easy to strand. Run them early. | 62 | 1 |
-| 89 | Cider press | Big floors forgive nothing late. Think early. | 62 | 1 |
-| 90 | Harvest moon | One route only. Trust it. | 63 | 1 |
-| 91 | Long table | Find the tiles with only two ways in. They decide the route. | 63 | 1 |
-| 92 | Candelabra | Corners first, open floor later. | 63 | 1 |
-| 93 | Silverware | Plan the last ten steps from the exit. | 64 | 1 |
-| 94 | Toast | A hole beside a wall makes a forced turn. | 65 | 1 |
-| 95 | Second course | Sweep in rows until a gap breaks the pattern. | 65 | 1 |
-| 96 | Cheese board | Save the exit's neighbours for the very end. | 66 | 1 |
-| 97 | Carving | If a tile has one way left, go there now. | 66 | 1 |
-| 98 | Grand dessert | Edges are easy to strand. Run them early. | 66 | 1 |
-| 99 | Encore | Big floors forgive nothing late. Think early. | 68 | 1 |
-| 100 | Clean plate | One route only. Trust it. | 70 | 1 |
+| 17 | First course | Eat the numbered plates in order: 1, then 2. | 14 | 1 |
+| 18 | Second course | The number you skip is locked until its turn. | 15 | 1 |
+| 19 | Three courses | Three numbers, three short walks. | 18 | 1 |
+| 20 | Set menu | Finish the area by each number before you move on. | 16 | 1 |
+| 21 | Side order | Numbers tell you the order, not the way. | 19 | 1 |
+| 22 | Four courses | Clear the corners between numbers. | 26 | 1 |
+| 23 | Tasting menu | Small table, strict order. | 19 | 1 |
+| 24 | Chef's choice | Look at where the last number sits, then plan back. | 26 | 1 |
+| 25 | Pantry shelf | Plan back from dessert. | 25 | 1 |
+| 26 | Ladder | A long hall with one bridge. | 31 | 1 |
+| 27 | Twin rooms | Clear one room before you cross. | 26 | 1 |
+| 28 | Round table | The hole in the middle splits the way. | 27 | 1 |
+| 29 | Dining hall | More room, more ways to go wrong. | 35 | 1 |
+| 30 | One way | Leave an arrow plate only the way it points. | 21 | 1 |
+| 31 | Turnstile | You can step onto an arrow from any other side. | 28 | 1 |
+| 32 | Kitchen door | Arrows close off routes you might want. | 26 | 1 |
+| 33 | Side street | Look where each arrow lets you out. | 26 | 1 |
+| 34 | Traffic | An arrow pointing at a gone plate is a dead end. | 35 | 1 |
+| 35 | Roundabout | Use the arrows to find the only order. | 34 | 1 |
+| 36 | Market lane | Follow the arrows backward. | 32 | 1 |
+| 37 | Crossroads | Reach each arrow before the plate it points to is gone. | 39 | 1 |
+| 38 | Rush hour | Every arrow is a chance to go wrong. | 43 | 1 |
+| 39 | Detour | The arrows already hold most of the answer. | 36 | 1 |
+| 40 | Open floor | Dessert sits mid-table. Save the plates around it for last. | 37 | 1 |
+| 41 | Tall room | Dessert starts close by. The long way round is the only way. | 38 | 1 |
+| 42 | Stepping out | Dessert sits mid-table. Save the plates around it for last. | 42 | 1 |
+| 43 | Side table | A breather. Sweep it clean. | 37 | 1 |
+| 44 | Cracked hall | Pockets and corners must be walked in and out in one go. | 34 | 1 |
+| 45 | Corner start | Dessert sits mid-table. Save the plates around it for last. | 45 | 1 |
+| 46 | Low plates | If a plate has one way left, go there now. | 44 | 1 |
+| 47 | Tea break | A calmer table before the next one. | 42 | 1 |
+| 48 | Neighbours | Dessert sits mid-table. Save the plates around it for last. | 41 | 1 |
+| 49 | Long way round | Pockets and corners must be walked in and out in one go. | 59 | 1 |
+| 50 | Long buffet | Edges are easy to strand. Run them early. | 56 | 1 |
+| 51 | First frost | Ice is slippery: Nom slides straight on until something is in the way. | 21 | 1 |
+| 52 | Skating | A gone plate stops a slide. | 27 | 1 |
+| 53 | Cold plate | Plan where each slide ends. | 37 | 1 |
+| 54 | Slush | Short slides, sharp turns. | 26 | 1 |
+| 55 | Frozen peas | Save a gap to stop against. | 35 | 1 |
+| 56 | Ice rink | Turn only where something blocks you. | 44 | 1 |
+| 57 | Popsicle | Mostly ice. Mostly thinking. | 30 | 1 |
+| 58 | Snow day | Eat the stopping place last and you'll slide past. | 37 | 1 |
+| 59 | Glacier | Long slides, one way through. | 45 | 1 |
+| 60 | Deep freeze | Let the ice do the walking. | 40 | 1 |
+| 61 | Scattered stools | Dessert starts close by. The long way round is the only way. | 38 | 1 |
+| 62 | Two pillars | Dessert sits mid-table. Save the plates around it for last. | 57 | 1 |
+| 63 | Food carts | Pockets and corners must be walked in and out in one go. | 57 | 1 |
+| 64 | Corner cafe | Four numbers on a wide table. | 40 | 1 |
+| 65 | Far corners | Narrow gaps split the table. Clear one side before you cross. | 43 | 1 |
+| 66 | Night shift | Dessert sits mid-table. Save the plates around it for last. | 57 | 1 |
+| 67 | Skewers | Narrow gaps split the table. Clear one side before you cross. | 60 | 1 |
+| 68 | Night menu | Five numbers, one route. | 40 | 1 |
+| 69 | Lanterns | If a plate has one way left, go there now. | 57 | 1 |
+| 70 | Last stall | Pockets and corners must be walked in and out in one go. | 52 | 1 |
+| 71 | Seconds | A double plate has two servings. Visit it twice. | 20 | 2 |
+| 72 | Round trip | Leave the double plate, loop around, come back. | 26 | 2 |
+| 73 | Refill | Use the double plate as a crossing. | 36 | 1 |
+| 74 | Two cups | Numbers and arrows decide which loop comes first. | 28 | 1 |
+| 75 | Pour again | Each double plate starts and ends a loop. | 40 | 1 |
+| 76 | Tea trolley | Plan both visits before the first. | 38 | 1 |
+| 77 | Biscuit break | Small table, two loops. | 32 | 1 |
+| 78 | Top up | Three doubles, three loops. | 42 | 1 |
+| 79 | Teapot | Which loop goes first? | 42 | 1 |
+| 80 | High tea | Don't use up a double plate too soon. | 39 | 1 |
+| 81 | Pond | Dessert starts close by. The long way round is the only way. | 62 | 1 |
+| 82 | Sunset | Pockets and corners must be walked in and out in one go. | 57 | 1 |
+| 83 | Orchard rows | Dessert sits mid-table. Save the plates around it for last. | 58 | 1 |
+| 84 | Hay cart | Follow the arrows. A breather. | 40 | 1 |
+| 85 | Barn | Pockets and corners must be walked in and out in one go. | 58 | 1 |
+| 86 | Long furrow | Dessert starts close by. The long way round is the only way. | 58 | 1 |
+| 87 | Scarecrow | Dessert sits mid-table. Save the plates around it for last. | 59 | 1 |
+| 88 | First snow | Ice again, just for a moment. | 35 | 1 |
+| 89 | Haystack | If a plate has one way left, go there now. | 62 | 1 |
+| 90 | Last sheaf | Pockets and corners must be walked in and out in one go. | 65 | 1 |
+| 91 | Mixed grill | A bit of everything. Tap ? to see what each plate does. | 42 | 1 |
+| 92 | Smorgasbord | Numbers first, then the rest. | 47 | 1 |
+| 93 | Buffet | Slides, loops and arrows. | 45 | 1 |
+| 94 | Appetizer | A smaller mix before the big ones. | 44 | 1 |
+| 95 | Main course | Find the plates with only one way out. | 50 | 1 |
+| 96 | Long table | Work back from the last number. | 53 | 1 |
+| 97 | Palate cleanser | A lighter mix. | 52 | 1 |
+| 98 | Full spread | Every kind of plate, all at once. | 57 | 1 |
+| 99 | Last orders | One more before the finale. | 55 | 1 |
+| 100 | Clean plate | One route only. Trust it. | 76 | 1 |
 
 Levels are text grids in `shared/src/commonMain/kotlin/com/lastfootstep/game/Levels.kt`:
-`#` tile, `S` start, `E` exit, `.` water.
+`#` tile, `S` start, `E` exit, `.` water, `1`-`9` numbered plate (eaten in order), `^` `v` `<` `>` one-way plate,
+`~` ice (Nom slides straight on while the plate ahead is open), `D` double plate (two visits).
 
 ## Specials
 
 Ten picture-shaped plates (key, heart, teapot and more) live in `shared/src/commonMain/kotlin/com/lastfootstep/game/Specials.kt` and open from the Specials card on the map. Same rule, same solver checks; `SpecialsTest` pins their route counts.
 
+## Daily, endless and friend boards
+
+`Boards.kt` generates boards with special plates from a seed, always around a walk that already works. Daily plates follow a weekly rhythm from 2026-12-28 (`Daily.firstRhythmDay`); earlier ones keep the old generator so the archive doesn't change. Friend codes (`FriendBoards.kt`) hold a seed and the sender's result, so both phones build the same board offline. Changing the generator changes future dailies and breaks codes already sent.
+
+## Android widget
+
+`DailyWidget.kt` shows Nom, the daily streak and whether today's plate is done. It redraws when progress is saved and just after midnight. iOS has no widget yet.
+
 ## Solver
 
 `Solver.kt` treats each level as a Hamiltonian path problem on a grid graph.
 
-- **Parity check.** A grid is a checkerboard and every step changes colour. With an even tile count, start and exit must be on different colours and the colours must be balanced. With an odd count, both must be on the majority colour, which has one extra tile. Failing this proves a level impossible.
+- **Parity check.** A grid is a checkerboard and every step changes colour. With an even step count, start and exit must be on different colours and the colours must be balanced. With an odd count, both must be on the majority colour, which has one extra tile. Failing this proves a level impossible.
 - **Brute force.** Depth-first search with a connectivity prune finds a route or counts all of them.
 
 `LevelsTest` runs on every CI build and fails if any level breaks parity, has no solution, or its route count changes.

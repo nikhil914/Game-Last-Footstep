@@ -44,6 +44,9 @@ jobs:
             sleep 15
             adb shell input tap 540 1200
             sleep 5
+            adb root && adb wait-for-device
+            adb shell am broadcast -a android.appwidget.action.APPWIDGET_UPDATE -n com.lastfootstep/com.lastfootstep.android.DailyWidget --eia appWidgetIds 1
+            sleep 5
             adb logcat -d > logcat.txt || true
             grep -n -A40 "FATAL EXCEPTION" logcat.txt || echo "NO CRASH FOUND"
             ! grep -q "FATAL EXCEPTION" logcat.txt

@@ -28,13 +28,17 @@ HOW TO PLAY
 - Eat every plate, then finish on dessert.
 
 WHAT'S INSIDE
-- 100 handmade levels across 6 food worlds, from a gentle orchard to a grand feast.
+- 100 levels across 11 food worlds, from a gentle orchard to a grand banquet.
+- New plates to learn along the way: numbered courses, one-way plates, slippery ice and double helpings.
 - 10 Specials: picture-shaped plates like a key, a heart and a soup bowl.
-- A new Daily plate every day, the same for everyone. Share your result without spoiling the route.
+- A new Daily plate every day, the same for everyone, from an easy Monday to a big Sunday. Share your result without spoiling the route.
 - Missed a day? Play any past Daily from the archive. Keep a daily streak going.
 - Finished level 100? More plates: fresh generated tables that never run out.
 - Undo, restart and hints when you're stuck.
-- Earn stars to unlock hats for Nom.
+- Send a table to a friend with a short code and see who clears it with fewer undos.
+- Earn stars and streaks to unlock hats for Nom and new plate sets.
+- Leave halfway and pick up where you left off.
+- Android widget: a hungry Nom on your home screen until today's plate is done.
 - Every level has a solution. Many have exactly one.
 
 PLAY YOUR WAY

@@ -25,16 +25,28 @@ object Hints {
         return when (tier) {
             HintTier.Nudge -> Hint("Step ${dirWord(game.level, game.current, next)}.", next)
             HintTier.Idea -> idea(game, rest)
-            HintTier.Full -> Hint("Follow the dots. ${rest.size} plate${if (rest.size == 1) "" else "s"} to dessert.", next, trail = rest)
+            HintTier.Full -> Hint("Follow the dots. ${rest.size} bite${if (rest.size == 1) "" else "s"} to dessert.", next, trail = rest)
         }
     }
 
     private fun idea(game: Game, rest: List<Int>): Hint {
         val level = game.level
         val left = rest.toSet()
+        // With numbers left, the next one is the plan: everything on the way to it, nothing past it.
+        val next = game.nextCourse
+        if (next > 0) {
+            val at = rest.indexOfFirst { level.course[it] == next }
+            val before = rest.take(at).distinct()
+            val text = when {
+                at == 0 -> "Plate $next comes next."
+                before.size <= 2 -> "Head for plate $next. Only the glowing plates come before it."
+                else -> "Eat ${before.size} plates on the way to plate $next. The glowing one is the last before it."
+            }
+            return Hint(text, rest.first(), glow = if (before.size <= 2) (before + rest[at]).toSet() else setOf(before.last(), rest[at]))
+        }
         // The first narrow gap on the route: a plate that splits what's left in two.
         for ((k, gap) in rest.withIndex()) {
-            if (gap == level.exit || k == 0) continue
+            if (gap == level.exit || k == 0 || level.servings[gap] > 1) continue
             if (splits(level, left, gap)) {
                 val before = rest.take(k)
                 val side = sideWord(level, game.current, before)
