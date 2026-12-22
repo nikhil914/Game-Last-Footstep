@@ -61,7 +61,7 @@ No ads. No lives. No timers.
 
 - Email: your developer contact email (required, shown publicly)
 - Website: https://github.com/nikhil914/game-last-footstep
-- Privacy policy URL: https://github.com/nikhil914/game-last-footstep/blob/main/docs/privacy-policy.md
+- Privacy policy URL: https://nikhil914.github.io/last-footstep/privacy/
 
 ## Graphics (in graphics/)
 

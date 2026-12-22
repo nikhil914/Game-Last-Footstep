@@ -5,7 +5,7 @@ Everything needed to put Last Footstep on Google Play.
 - [listing.md](listing.md): store listing text, category, contact, graphics list
 - [app-content.md](app-content.md): privacy policy, data safety, content rating and audience answers
 - [graphics/](graphics): icon, feature graphic, phone screenshots
-- [../privacy-policy.md](../privacy-policy.md): privacy policy (link it from the console)
+- [Privacy policy](https://nikhil914.github.io/last-footstep/privacy/): hosted page to link from the console
 
 ## The upload file
 
