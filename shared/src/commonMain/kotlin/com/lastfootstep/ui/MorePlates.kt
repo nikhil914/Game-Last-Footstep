@@ -34,7 +34,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lastfootstep.data.Progress
-import com.lastfootstep.data.today
 import com.lastfootstep.game.Daily
 import com.lastfootstep.game.Endless
 import com.lastfootstep.game.Level
@@ -50,7 +49,7 @@ private val MonthNames = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul",
 /** Every daily plate since Daily #1, newest first. Old plates count for stars, not for the streak. */
 @Composable
 fun DailyArchiveScreen(progress: Progress) {
-    val todayNumber = remember { today().let { (y, m, d) -> Daily.dayNumber(y, m, d) } }
+    val todayNumber = rememberToday()
     val days = remember(todayNumber) { (todayNumber downTo minOf(Daily.firstDay, todayNumber)).toList() }
     val cleared = days.count { (progress.dailyStars[it] ?: 0) > 0 || it == progress.dailyLastDay }
     Column(Modifier.fillMaxSize().background(Ink.paper).safeDrawingPadding()) {

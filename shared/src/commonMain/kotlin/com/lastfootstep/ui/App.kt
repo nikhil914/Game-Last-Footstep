@@ -47,11 +47,12 @@ data class PausedWalk(
     val path: List<Int>,
     val attempt: Attempt,
     val fails: Int = 0,
-    val hintTile: Int? = null,
+    val hintRoute: List<Int> = emptyList(),
     val hintGlow: Set<Int> = emptySet(),
-    val hintTrail: List<Int> = emptyList(),
     val note: String? = null,
     val showLesson: Boolean = true,
+    /** The daily plate was opened on its own day. */
+    val openedOnDay: Boolean = false,
 )
 
 /** App navigation: a small back stack. Android's back button calls [back]. */

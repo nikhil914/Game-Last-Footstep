@@ -17,6 +17,10 @@ data class Hint(val text: String, val next: Int, val glow: Set<Int> = emptySet()
 
 object Hints {
 
+    /** What is left of a hinted [route] for a walk still on it. Empty while off the route; undoing back onto it brings it back. */
+    fun ahead(route: List<Int>, path: List<Int>): List<Int> =
+        if (route.size > path.size && route.subList(0, path.size) == path) route.drop(path.size) else emptyList()
+
     /** Builds a hint from the walk so far, or null if every route from here fails. */
     fun make(game: Game, tier: HintTier): Hint? {
         val route = Solver.solveFrom(game.level, game.path) ?: return null

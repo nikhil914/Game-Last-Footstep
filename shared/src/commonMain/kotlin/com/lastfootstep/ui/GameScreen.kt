@@ -67,7 +67,8 @@ import com.lastfootstep.data.PlatformHooks
 import com.lastfootstep.data.Progress
 import com.lastfootstep.data.SavedWalk
 import com.lastfootstep.data.Sfx
-import com.lastfootstep.data.today
+import com.lastfootstep.data.Streak
+import com.lastfootstep.data.todayNumber
 import com.lastfootstep.game.Attempt
 import com.lastfootstep.game.Daily
 import com.lastfootstep.game.Specials
@@ -157,14 +158,20 @@ fun GameScreen(
 
     val resumed = remember(level) {
         Nav.takePaused() ?: progress.walkOn(boardKey, level)?.let {
-            PausedWalk(it.path, it.attempt, it.fails, note = "Picked up where you left off.", showLesson = false)
+            PausedWalk(
+                it.path, it.attempt, it.fails, it.hintRoute, it.hintGlow,
+                note = if (it.path.size > 1) "Picked up where you left off." else null,
+                showLesson = it.path.size == 1,
+            )
         }
     }
     var game by remember(level) { mutableStateOf(if (resumed != null) Game(level, resumed.path) else Game(level)) }
     var attempt by remember(level) { mutableStateOf(resumed?.attempt ?: Attempt()) }
-    var hintTile by remember(level) { mutableStateOf(resumed?.hintTile) }
+    // The hint last paid for: the walk it leads along and the plates it glows. Kept until the next hint.
+    var hintRoute by remember(level) { mutableStateOf(resumed?.hintRoute ?: emptyList()) }
     var hintGlow by remember(level) { mutableStateOf(resumed?.hintGlow ?: emptySet()) }
-    var hintTrail by remember(level) { mutableStateOf(resumed?.hintTrail ?: emptyList()) }
+    val hintAhead = remember(game, hintRoute) { Hints.ahead(hintRoute, game.path) }
+    val openedOnDay = remember(level) { resumed?.openedOnDay == true || daily?.day == todayNumber() }
     var pickHint by remember(level) { mutableStateOf(false) }
     var thinking by remember(level) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -190,32 +197,17 @@ fun GameScreen(
     fun score(): WinResult {
         val stars = Stars.of(attempt)
         if (daily != null) {
-            val isToday = daily.day == today().let { (y, m, d) -> Daily.dayNumber(y, m, d) }
+            val counts = Streak.counts(daily.day, todayNumber(), openedOnDay)
             val before = progress.dailyStars[daily.day] ?: 0
             if (stars > before) progress.edit { dailyStars[daily.day] = stars }
-            val first = isToday && progress.dailyLastDay != daily.day
-            if (first) {
-                progress.edit {
-                    val week = daily.day / 7
-                    dailyStreak = when {
-                        dailyLastDay == daily.day - 1 -> dailyStreak + 1
-                        dailyLastDay == daily.day - 2 && dailyFreezeWeek != week -> {
-                            dailyFreezeWeek = week
-                            dailyStreak + 1
-                        }
-                        else -> 1
-                    }
-                    dailyLastDay = daily.day
-                    if (dailyStreak > dailyBest) dailyBest = dailyStreak
-                }
-                progress.addHints(1)
-            }
-            val streak = if (isToday) progress.dailyStreak else 0
-            val share = Daily.shareText(level, daily.day, stars, attempt, if (isToday) streak else null)
+            val first = counts && progress.recordDaily(daily.day)
+            val bonus = if (first) progress.addHints(1) else 0
+            val streak = if (counts) progress.dailyStreak else 0
+            val share = Daily.shareText(level, daily.day, stars, attempt, if (counts) streak else null)
             // Offered once, when the daily has become a habit.
             val offer = first && PlatformHooks.pinWidget != null && !progress.seen("widget") && progress.dailyStars.size >= 3
             if (offer) progress.markSeen("widget")
-            return WinResult(stars, bonusHints = if (first) 1 else 0, streak = streak, share = share, offerWidget = offer)
+            return WinResult(stars, bonusHints = bonus, streak = streak, share = share, offerWidget = offer)
         }
         if (endless != null) {
             progress.recordEndless(endless, stars)
@@ -240,12 +232,12 @@ fun GameScreen(
         if (attempt.clean) progress.recordClean(idx)
         val w = Worlds.of(idx)
         val worldWasDone = w.levels.all { progress.stars[it] > 0 }
-        val newFood = progress.stars[idx] == 0
+        // Later levels serve the same foods again.
+        val newFood = progress.stars[idx] == 0 && idx < Food.levelFoods.size
         var bonus = progress.recordClear(idx, stars)
         val worldDone = !worldWasDone && w.levels.all { progress.stars[it] > 0 }
         if (worldDone) {
-            progress.addHints(2)
-            bonus += 2
+            bonus += progress.addHints(2)
         }
         askReview = shouldAskReview(progress, stars)
         return WinResult(stars, newFood, bonus, worldDone)
@@ -265,22 +257,13 @@ fun GameScreen(
 
     fun keepWalk() {
         val open = game.status != Status.Won
-        progress.saveWalk(boardKey, if (open) SavedWalk(level.rows.hashCode(), game.path, attempt, fails) else null)
+        progress.saveWalk(boardKey, if (open) SavedWalk(level.rows.hashCode(), game.path, attempt, fails, hintRoute, hintGlow) else null)
     }
 
     fun commit(next: Game, undo: Boolean = false) {
         if (next == game) return
         val forward = next.path.size > game.path.size
-        val added = next.path.drop(game.path.size)
         game = next
-        if (forward && hintTrail.take(added.size) == added) {
-            hintTrail = hintTrail.drop(added.size)
-            hintTile = hintTrail.firstOrNull()
-        } else {
-            hintTrail = emptyList()
-            hintTile = null
-        }
-        hintGlow = if (forward) hintGlow - added.toSet() else emptySet()
         note = null
         if (isFirstLevel) progress.markSeen("drag")
         if (forward) {
@@ -336,7 +319,9 @@ fun GameScreen(
 
     fun restart() {
         if (game.path.size <= 1 || result != null) return
-        attempt = attempt.copy(restarts = attempt.restarts + 1)
+        // Against a friend a restart takes back every step, so it can't hide undos.
+        val undone = if (friend != null) game.undosToStart else 0
+        attempt = attempt.copy(restarts = attempt.restarts + 1, undos = attempt.undos + undone)
         Sfx.drop()
         commit(game.restart())
     }
@@ -419,9 +404,8 @@ fun GameScreen(
             }
             progress.addHints(-tier.cost)
             attempt = attempt.copy(hints = attempt.hints + 1, full = attempt.full + if (tier == HintTier.Full) 1 else 0)
-            hintTile = h.next
+            hintRoute = asked.path + h.trail.ifEmpty { listOf(h.next) }
             hintGlow = h.glow
-            hintTrail = h.trail
             note = h.text
             Sfx.hint()
             keepWalk()
@@ -429,7 +413,7 @@ fun GameScreen(
     }
 
     fun openSettings() {
-        val walk = PausedWalk(game.path, attempt, fails, hintTile, hintGlow, hintTrail, if (thinking) null else note, showLesson)
+        val walk = PausedWalk(game.path, attempt, fails, hintRoute, hintGlow, if (thinking) null else note, showLesson, openedOnDay)
         Nav.openSettings(if (result == null) walk else null)
     }
 
@@ -529,9 +513,9 @@ fun GameScreen(
                     game = game,
                     food = food,
                     look = BoardLook(showMoves, progress.reduceMotion, progress.highContrast, Hat.entries[progress.hat.coerceIn(0, Hat.entries.lastIndex)], world.dessert, PlateStyle.entries[progress.plates.coerceIn(0, PlateStyle.entries.lastIndex)]),
-                    hintTile = hintTile,
-                    hintGlow = hintGlow,
-                    hintTrail = hintTrail,
+                    hintTile = hintAhead.firstOrNull(),
+                    hintGlow = hintGlow.filterTo(mutableSetOf()) { game.servingsLeft(it) > 0 },
+                    hintTrail = hintAhead,
                     marked = stranded,
                     bonk = bonk,
                     ghostTarget = ghostTarget,
@@ -653,6 +637,8 @@ fun GameScreen(
                 WinSheet(r, food, daily, levelIndex, special, endless != null, friend != null, onNext = onNext, onReplay = {
                     result = null
                     attempt = Attempt()
+                    hintRoute = emptyList()
+                    hintGlow = emptySet()
                     game = Game(level)
                 }, onMap = { Nav.back() })
             } else if (lost) {
@@ -721,6 +707,7 @@ private fun HintPicker(wallet: Int, onPick: (HintTier) -> Unit, onClose: () -> U
                 .background(Ink.paper)
                 .border(2.dp, Ink.ink, RoundedCornerShape(24.dp))
                 .clickable(remember { MutableInteractionSource() }, null) {}
+                .verticalScroll(rememberScrollState())
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -789,6 +776,7 @@ private fun Sheet(visible: Boolean, content: @Composable () -> Unit) {
                     .clip(RoundedCornerShape(28.dp))
                     .background(Ink.paper)
                     .border(2.dp, Ink.ink.copy(alpha = 0.85f), RoundedCornerShape(28.dp))
+                    .verticalScroll(rememberScrollState())
                     .padding(20.dp),
             ) { content() }
         }

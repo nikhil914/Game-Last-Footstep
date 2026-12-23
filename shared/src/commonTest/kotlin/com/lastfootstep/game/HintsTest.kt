@@ -41,6 +41,23 @@ class HintsTest {
     }
 
     @Test
+    fun undoingBackOntoAHintedRouteBringsItBack() {
+        val route = listOf(0, 1, 2, 5)
+        assertEquals(listOf(2, 5), Hints.ahead(route, listOf(0, 1)))
+        assertEquals(emptyList(), Hints.ahead(route, listOf(0, 3)))
+        assertEquals(listOf(1, 2, 5), Hints.ahead(route, listOf(0)))
+        assertEquals(emptyList(), Hints.ahead(route, route))
+        assertEquals(emptyList(), Hints.ahead(emptyList(), listOf(0)))
+    }
+
+    @Test
+    fun restartCostsAsManyUndosAsStepsTaken() {
+        val g = Game(loop)
+        assertEquals(0, g.undosToStart)
+        assertEquals(2, g.move(Dir.Right).move(Dir.Right).undosToStart)
+    }
+
+    @Test
     fun ideaHintGlowsSomething() {
         for (i in listOf(2, 12, 20, 40)) {
             val h = assertNotNull(Hints.make(Game(Levels.all[i]), HintTier.Idea))

@@ -35,12 +35,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -51,7 +53,6 @@ import androidx.compose.ui.unit.sp
 import com.lastfootstep.data.DailyStatus
 import com.lastfootstep.data.Progress
 import com.lastfootstep.data.Sfx
-import com.lastfootstep.data.today
 import com.lastfootstep.game.Daily
 import com.lastfootstep.game.Levels
 import com.lastfootstep.ui.character.Hat
@@ -60,6 +61,7 @@ import com.lastfootstep.ui.theme.Ink
 import com.lastfootstep.ui.theme.World
 import com.lastfootstep.ui.theme.Worlds
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlin.math.sin
 
 private sealed interface MapItem {
@@ -85,10 +87,14 @@ fun MapScreen(progress: Progress) {
         }
     }
     val listState = rememberLazyListState()
+    val density = LocalDensity.current
     var toast by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
         val at = items.indexOfFirst { it is MapItem.Node && it.index == current }
-        if (at >= 0) listState.scrollToItem((at - 3).coerceAtLeast(0))
+        if (at < 0) return@LaunchedEffect
+        // The current level goes in the middle of what the cards leave free.
+        val height = snapshotFlow { listState.layoutInfo.viewportSize.height }.first { it > 0 }
+        listState.scrollToItem(at, -((height - with(density) { NodeHeight.roundToPx() }) / 2).coerceAtLeast(0))
     }
     LaunchedEffect(toast) {
         if (toast != null) {
@@ -96,7 +102,7 @@ fun MapScreen(progress: Progress) {
             toast = null
         }
     }
-    val todayNumber = remember { today().let { (y, m, d) -> Daily.dayNumber(y, m, d) } }
+    val todayNumber = rememberToday()
     val hat = Hat.entries[progress.hat.coerceIn(0, Hat.entries.lastIndex)]
 
     Box(Modifier.fillMaxSize().background(Ink.paper).safeDrawingPadding()) {
@@ -171,6 +177,7 @@ fun MapScreen(progress: Progress) {
 private fun DailyCard(progress: Progress, todayNumber: Int, onOpen: () -> Unit) {
     val status = DailyStatus.of(progress.dailyLastDay, progress.dailyStreak, progress.dailyFreezeWeek, todayNumber)
     val done = status.done
+    val bonus = if (progress.wallet < Progress.MAX_HINTS) " +1 hint." else ""
     Row(
         Modifier
             .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -190,8 +197,8 @@ private fun DailyCard(progress: Progress, todayNumber: Int, onOpen: () -> Unit) 
             Text(
                 when {
                     done -> "Done today. Streak ${progress.dailyStreak}. New table tomorrow."
-                    status.streak > 0 -> "Keep your ${status.streak}-day streak going. +1 hint."
-                    else -> "A fresh table every day. +1 hint."
+                    status.streak > 0 -> "Keep your ${status.streak}-day streak going.$bonus"
+                    else -> "A fresh table every day.$bonus"
                 },
                 color = Ink.inkSoft, fontSize = 14.sp,
             )

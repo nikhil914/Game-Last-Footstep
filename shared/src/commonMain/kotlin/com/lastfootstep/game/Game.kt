@@ -63,6 +63,9 @@ data class Game(val level: Level, val path: List<Int> = listOf(level.start)) {
 
     fun restart(): Game = Game(level)
 
+    /** Undo presses it would take to get back to the start. */
+    val undosToStart: Int get() = generateSequence(this) { it.undo() }.indexOfFirst { it.path.size == 1 }
+
     /** The next tile on a winning route from here, or null if every route from here fails. */
     fun hint(): Int? = Solver.solveFrom(level, path)?.getOrNull(path.size)
 
