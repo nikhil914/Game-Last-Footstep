@@ -92,10 +92,10 @@ class Progress private constructor() {
         }
     }
 
-    /** Keeps an unfinished walk for [board], or forgets it when [walk] is null or hasn't left the start. */
+    /** Keeps an unfinished walk for [board], or forgets it when [walk] is null or has nothing [SavedWalk.worthKeeping]. */
     fun saveWalk(board: String, walk: SavedWalk?) {
         val had = walks.remove(board) != null
-        if (walk != null && walk.path.size > 1) {
+        if (walk != null && walk.worthKeeping) {
             walks[board] = walk
             if (walks.size > MAX_WALKS) walks.remove(walks.keys.first())
         } else if (!had) {
@@ -108,21 +108,33 @@ class Progress private constructor() {
     fun walkOn(board: String, level: Level): SavedWalk? =
         walks[board]?.takeIf { it.boardHash == level.rows.hashCode() && Game.replay(level, it.path) != null }
 
-    /** Records a clear; returns hints earned (first 3-star clear of a level gives one). */
+    /** Records a clear; returns hints added (first 3-star clear of a level gives one, if the wallet has room). */
     fun recordClear(level: Int, earned: Int): Int {
         val before = stars[level]
-        var bonus = 0
         if (earned > before) stars[level] = earned
-        if (earned == 3 && before < 3) bonus++
-        if (bonus > 0) wallet = earned(bonus)
-        save()
-        return bonus
+        return addHints(if (earned == 3 && before < 3) 1 else 0)
     }
 
-    /** Earned hints fill the wallet up to [MAX_HINTS]; a bigger wallet from a code is never cut. Spending is n < 0. */
-    fun addHints(n: Int) {
+    /**
+     * Earned hints fill the wallet up to [MAX_HINTS]; a bigger wallet from a code is never cut. Spending is n < 0.
+     * Returns the change to the wallet.
+     */
+    fun addHints(n: Int): Int {
+        val before = wallet
         wallet = if (n >= 0) earned(n) else (wallet + n).coerceAtLeast(0)
         save()
+        return wallet - before
+    }
+
+    /** Counts [day]'s plate towards the streak; returns false when that day already counted. */
+    fun recordDaily(day: Int): Boolean {
+        val next = Streak(dailyLastDay, dailyStreak, dailyBest, dailyFreezeWeek).cleared(day) ?: return false
+        dailyLastDay = next.lastDay
+        dailyStreak = next.count
+        dailyBest = next.best
+        dailyFreezeWeek = next.freezeWeek
+        save()
+        return true
     }
 
     private fun earned(n: Int) = maxOf(wallet, (wallet + n).coerceAtMost(MAX_HINTS))
@@ -236,18 +248,42 @@ class Progress private constructor() {
     }
 }
 
-/** An unfinished walk as stored between sessions. [boardHash] ties it to the exact board it was made on. */
-data class SavedWalk(val boardHash: Int, val path: List<Int>, val attempt: Attempt, val fails: Int) {
-    fun encode(): String =
-        listOf(boardHash, attempt.hints, attempt.undos, attempt.restarts, attempt.full, fails).joinToString(",") + "|" + path.joinToString(",")
+/**
+ * An unfinished walk as stored between sessions. [boardHash] ties it to the exact board it was made on.
+ * [hintRoute] and [hintGlow] are the hint last paid for.
+ */
+data class SavedWalk(
+    val boardHash: Int,
+    val path: List<Int>,
+    val attempt: Attempt,
+    val fails: Int,
+    val hintRoute: List<Int> = emptyList(),
+    val hintGlow: Set<Int> = emptySet(),
+) {
+    /** Back at the start there is nothing to carry on with, unless a hint was used: that still counts for the stars. */
+    val worthKeeping: Boolean get() = path.size > 1 || attempt.hints > 0
+
+    fun encode(): String = listOf(
+        listOf(boardHash, attempt.hints, attempt.undos, attempt.restarts, attempt.full, fails),
+        path,
+        hintRoute,
+        hintGlow,
+    ).joinToString("|") { it.joinToString(",") }
 
     companion object {
         fun decode(text: String): SavedWalk? {
-            val (head, tail) = text.split("|").takeIf { it.size == 2 } ?: return null
-            val n = head.split(",").map { it.toIntOrNull() ?: return null }
-            val path = tail.split(",").map { it.toIntOrNull() ?: return null }
+            // Walks saved before 0.9.1 have no hint parts.
+            val parts = text.split("|").takeIf { it.size == 2 || it.size == 4 } ?: return null
+            val lists = parts.map { part ->
+                if (part.isEmpty()) emptyList() else part.split(",").map { it.toIntOrNull() ?: return null }
+            }
+            val n = lists[0]
             if (n.size != 6) return null
-            return SavedWalk(n[0], path, Attempt(hints = n[1], undos = n[2], restarts = n[3], full = n[4]), n[5])
+            return SavedWalk(
+                n[0], lists[1], Attempt(hints = n[1], undos = n[2], restarts = n[3], full = n[4]), n[5],
+                hintRoute = lists.getOrElse(2) { emptyList() },
+                hintGlow = lists.getOrElse(3) { emptyList() }.toSet(),
+            )
         }
     }
 }

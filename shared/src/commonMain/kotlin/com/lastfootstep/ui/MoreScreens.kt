@@ -185,7 +185,7 @@ fun FriendTableScreen() {
         ScreenHeader("Friend's table") { Nav.back() }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).widthIn(max = 560.dp)) {
             Section("Got a code?")
-            Text("Play the same board as your friend and try to beat their result.", color = Ink.inkSoft, fontSize = 14.sp)
+            Text("Play the same board as your friend and try to beat their result. Restarting counts as undoing every step.", color = Ink.inkSoft, fontSize = 14.sp)
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                 CodeField(code, "ABC-1234", "Friend's code", Modifier.weight(1f)) { v ->
@@ -296,7 +296,7 @@ private fun HatPicker(progress: Progress) {
                 color = Ink.inkSoft, fontSize = 14.sp,
             )
             Spacer(Modifier.height(8.dp))
-            Hat.entries.chunked(6).forEach { row ->
+            Hat.entries.chunked(4).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                     row.forEach { hat ->
                         val open = hat.unlocked(progress.rewardStars, progress.dailyBest)

@@ -20,17 +20,23 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,6 +59,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.lastfootstep.data.todayNumber
 import com.lastfootstep.ui.character.Hat
 import com.lastfootstep.ui.character.NomPose
 import com.lastfootstep.ui.character.drawNom
@@ -62,6 +69,7 @@ import com.lastfootstep.ui.food.drawPlate
 import com.lastfootstep.ui.theme.Ink
 import com.lastfootstep.ui.theme.Pattern
 import com.lastfootstep.ui.theme.World
+import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -204,10 +212,11 @@ fun RoundButton(
                 Box(
                     Modifier
                         .align(Alignment.TopEnd)
-                        .size(22.dp)
+                        .defaultMinSize(22.dp, 22.dp)
                         .clip(CircleShape)
                         .background(Ink.coral)
-                        .border(1.5.dp, Ink.ink, CircleShape),
+                        .border(1.5.dp, Ink.ink, CircleShape)
+                        .padding(horizontal = 5.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(badge, color = Ink.ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -336,6 +345,19 @@ fun ScreenHeader(title: String, onBack: () -> Unit) {
     }
 }
 
+/** Today's day number, kept current while the screen stays open past midnight. */
+@Composable
+fun rememberToday(): Int {
+    var day by remember { mutableIntStateOf(todayNumber()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(1000)
+            day = todayNumber()
+        }
+    }
+    return day
+}
+
 /** A yes/no card over a dimmed screen. Tapping outside the card cancels. */
 @Composable
 fun ConfirmOverlay(title: String, body: String, confirmLabel: String, cancelLabel: String, onConfirm: () -> Unit, onCancel: () -> Unit) {
@@ -351,6 +373,7 @@ fun ConfirmOverlay(title: String, body: String, confirmLabel: String, cancelLabe
                 .background(Ink.paper)
                 .border(2.dp, Ink.ink, RoundedCornerShape(24.dp))
                 .clickable(remember { MutableInteractionSource() }, null) {}
+                .verticalScroll(rememberScrollState())
                 .padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
